@@ -13,9 +13,12 @@ class RabTemplateExporter
 {
     public function download(Rab $rab, string $filename = 'RAB.xlsx'): StreamedResponse
     {
-        $template = resource_path('templates/templaterab.xlsx');
+        // Prefer storage/app/templates/templaterab.xlsx then fallback to resources/templates/templaterab.xlsx
+        $storageTemplate = storage_path('app/templates/templaterab.xlsx');
+        $resourceTemplate = resource_path('templates/templaterab.xlsx');
+        $template = file_exists($storageTemplate) ? $storageTemplate : $resourceTemplate;
         if (!file_exists($template)) {
-            abort(404, 'Template RAB tidak ditemukan di resources/templates/templaterab.xlsx');
+            abort(404, 'Template RAB tidak ditemukan di storage/app/templates atau resources/templates');
         }
 
         $spreadsheet = IOFactory::load($template);
@@ -154,6 +157,7 @@ class RabTemplateExporter
                     }
                 }
             } else {
+                $lastCol = $sheet->getHighestColumn();
                 for ($col = 1; $col <= Coordinate::columnIndexFromString($lastCol); $col++) {
                     $sheet->getCellByColumnAndRow($col, $itemsRow)->setValue('');
                 }

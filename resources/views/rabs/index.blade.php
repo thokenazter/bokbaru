@@ -8,8 +8,20 @@
                             <h1 class="text-2xl font-bold mb-1">RAB BOK Puskesmas</h1>
                             <p class="text-indigo-100">Kelola Rencana Anggaran Biaya kegiatan</p>
                         </div>
-                        <div class="mt-4 md:mt-0">
+                        <div class="mt-4 md:mt-0 flex gap-2">
                             @if(auth()->user()?->isSuperAdmin())
+                                <a href="{{ route('rabs.export-master-template') }}" class="inline-flex items-center bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg font-medium transition-all duration-200 shadow-sm hover:shadow-md">
+                                    <i class="fas fa-file-excel mr-2"></i>Export Template
+                                </a>
+                                <a href="{{ route('rabs.export-all-templated') }}" class="inline-flex items-center bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg font-medium transition-all duration-200 shadow-sm hover:shadow-md">
+                                    <i class="fas fa-file-excel mr-2"></i>Export All
+                                </a>
+                                <a href="{{ route('rabs.export-puskesmas-template') }}" class="inline-flex items-center bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium transition-all duration-200 shadow-sm hover:shadow-md">
+                                    <i class="fas fa-building mr-2"></i>Export Puskesmas
+                                </a>
+                                <a href="#" id="btnExportSelected" class="inline-flex items-center bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition-all duration-200 shadow-sm hover:shadow-md">
+                                    <i class="fas fa-file-export mr-2"></i>Export Selected
+                                </a>
                                 <a href="{{ route('rabs.create') }}" class="inline-flex items-center bg-white text-indigo-700 px-4 py-2 rounded-lg font-medium hover:bg-indigo-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-all duration-200 shadow-sm hover:shadow-md">
                                     <i class="fas fa-plus mr-2"></i>Buat RAB
                                 </a>
@@ -18,6 +30,10 @@
                     </div>
                 </div>
             </div>
+
+            @if (session('error'))
+                <div class="mb-6 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl">{{ session('error') }}</div>
+            @endif
 
             <!-- Filters -->
             <div class="bg-white overflow-hidden shadow-lg rounded-2xl border border-gray-100 mb-8">
@@ -77,7 +93,14 @@
                 </div>
             </div>
 
-            <div class="bg-white overflow-hidden shadow-lg rounded-2xl border border-gray-100">
+            <div class="bg-white overflow-hidden shadow-xl rounded-2xl border border-gray-100" x-data="{
+                    q: '',
+                    toggleSearch(){
+                        const visible = Array.from($root.querySelectorAll('.searchable-row')).filter(row => !row.classList.contains('hidden'));
+                        return visible;
+                    }
+                }"
+                x-init="q = $refs.searchInput ? $refs.searchInput.value : ''">
                 <div class="p-6">
                     @if (session('success'))
                         <div class="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl mb-4">
@@ -85,36 +108,86 @@
                         </div>
                     @endif
 
+                    <!-- Search Bar -->
+                    <div class="mb-6">
+                        <div class="flex items-center justify-between gap-3 flex-wrap">
+                            <h3 class="text-lg font-semibold text-gray-900">Daftar RAB</h3>
+                            <div class="flex items-center gap-2 w-full md:w-auto">
+                                <form method="GET" action="{{ route('rabs.index') }}" class="flex-1 md:flex-initial">
+                                    <div class="relative">
+                                        <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                                        <input x-ref="searchInput" name="q" value="{{ $q ?? request('q') }}" x-model.debounce.250ms="q" type="text" placeholder="Cari komponen / rincian menu / kegiatan..." class="w-full md:w-80 pl-10 pr-3 py-2 rounded-lg border border-gray-300 focus:ring-indigo-500 focus:border-indigo-500" />
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="overflow-x-auto">
-                        <table class="min-w-full table-auto">
+                        <table class="min-w-full table-auto" id="rabTable">
                             <thead>
                                 <tr class="bg-gray-50">
+                                    @if(auth()->user()?->isSuperAdmin())
+                                        <th class="px-4 py-3 text-left">
+                                            <input type="checkbox" id="selectAllRabs" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
+                                        </th>
+                                    @endif
                                     <th class="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Komponen</th>
                                     <th class="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Rincian Menu</th>
                                     <th class="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Kegiatan</th>
                                     <th class="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Total</th>
-                                    <th class="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody class="bg-white divide-y divide-gray-200">
                                 @forelse ($rabs as $rab)
-                                    <tr>
+                                    @php
+                                        $searchKey = trim(($rab->komponen ?? '') . ' ' . ($rab->rincian_menu ?? '') . ' ' . ($rab->kegiatan ?? ''));
+                                    @endphp
+                                    <tr class="hover:bg-gray-50 transition duration-150 searchable-row" :class="(($el.dataset.key||'').toLowerCase().includes((q||'').toLowerCase())) ? '' : 'hidden'" data-key="{{ e($searchKey) }}">
+                                        @if(auth()->user()?->isSuperAdmin())
+                                            <td class="px-4 py-4">
+                                                <input type="checkbox" class="rab-select rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" value="{{ $rab->id }}" />
+                                            </td>
+                                        @endif
                                         <td class="px-6 py-4 text-sm text-gray-900">{{ $rab->komponen }}</td>
                                         <td class="px-6 py-4 text-sm text-gray-900">{{ $rab->rincian_menu }}</td>
-                                        <td class="px-6 py-4 text-sm text-gray-900">{{ $rab->kegiatan }}</td>
-                                        <td class="px-6 py-4 text-sm text-gray-900">Rp {{ number_format($rab->total, 0, ',', '.') }}</td>
-                                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                                            <a href="{{ route('rabs.show', $rab) }}" class="inline-flex items-center text-indigo-600 hover:text-indigo-900 mr-3"><i class="fas fa-eye mr-1"></i>Lihat</a>
-                                            @if(auth()->user()?->isSuperAdmin())
-                                                <a href="{{ route('rabs.edit', $rab) }}" class="inline-flex items-center text-yellow-600 hover:text-yellow-900 mr-3"><i class="fas fa-edit mr-1"></i>Edit</a>
-                                                <a href="{{ route('rabs.export', $rab) }}" class="inline-flex items-center text-green-600 hover:text-green-800 mr-3"><i class="fas fa-file-excel mr-1"></i>Export</a>
-                                                <form action="{{ route('rabs.destroy', $rab) }}" method="POST" class="inline" onsubmit="return confirm('Yakin ingin menghapus?')">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button type="submit" class="inline-flex items-center text-red-600 hover:text-red-800"><i class="fas fa-trash mr-1"></i>Hapus</button>
-                                                </form>
-                                            @endif
+                                        <td class="px-6 py-4 text-sm text-gray-900" x-data="{ open: false }">
+                                            <div class="cursor-pointer" @click="open = ! open">
+                                                <div class="flex items-center hover:text-indigo-600 transition duration-150">
+                                                    <span class="font-medium">{{ $rab->kegiatan }}</span>
+                                                    <i class="fas fa-chevron-down ml-2 text-xs transition-transform duration-200" :class="{'rotate-180': open}"></i>
+                                                </div>
+                                            </div>
+                                            <!-- Inline action panel -->
+                                            <div x-show="open" x-transition class="mt-3 pl-4">
+                                                <div class="inline-flex flex-wrap gap-2">
+                                                    <a href="{{ route('rabs.show', $rab) }}"
+                                                       class="inline-flex items-center px-3 py-1 rounded-md text-xs font-medium text-blue-700 bg-blue-100 hover:bg-blue-200 transition">
+                                                        <i class="fas fa-eye mr-1"></i>Lihat
+                                                    </a>
+                                                    @if(auth()->user()?->isSuperAdmin())
+                                                        <a href="{{ route('rabs.edit', $rab) }}"
+                                                           class="inline-flex items-center px-3 py-1 rounded-md text-xs font-medium text-yellow-700 bg-yellow-100 hover:bg-yellow-200 transition">
+                                                            <i class="fas fa-edit mr-1"></i>Edit
+                                                        </a>
+                                                        <a href="{{ route('rabs.export', $rab) }}"
+                                                           class="inline-flex items-center px-3 py-1 rounded-md text-xs font-medium text-green-700 bg-green-100 hover:bg-green-200 transition">
+                                                            <i class="fas fa-file-excel mr-1"></i>Export
+                                                        </a>
+                                                        <form action="{{ route('rabs.destroy', $rab) }}" method="POST" class="inline"
+                                                              onsubmit="return confirm('Yakin ingin menghapus RAB ini?');">
+                                                            @csrf
+                                                            @method('DELETE')
+                                                            <button type="submit"
+                                                                    class="inline-flex items-center px-3 py-1 rounded-md text-xs font-medium text-red-700 bg-red-100 hover:bg-red-200 transition">
+                                                                <i class="fas fa-trash mr-1"></i>Hapus
+                                                            </button>
+                                                        </form>
+                                                    @endif
+                                                </div>
+                                            </div>
                                         </td>
+                                        <td class="px-6 py-4 text-sm text-gray-900">Rp {{ number_format($rab->total, 0, ',', '.') }}</td>
                                     </tr>
                                 @empty
                                     <tr>
@@ -207,6 +280,28 @@
                     }
                 }
             });
+        })();
+
+        // Export Selected logic
+        (function(){
+            const btn = document.getElementById('btnExportSelected');
+            const selectAll = document.getElementById('selectAllRabs');
+            const getChecks = () => Array.from(document.querySelectorAll('.rab-select'));
+            if (selectAll) {
+                selectAll.addEventListener('change', () => {
+                    const list = getChecks();
+                    list.forEach(cb => cb.checked = selectAll.checked);
+                });
+            }
+            if (btn) {
+                btn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const ids = getChecks().filter(cb => cb.checked).map(cb => cb.value);
+                    if (!ids.length) { alert('Pilih minimal 1 kegiatan.'); return; }
+                    const url = '{{ route('rabs.export-multiple-stacked') }}' + '?ids=' + encodeURIComponent(ids.join(',')) + '&sort=grouped';
+                    window.location.href = url;
+                });
+            }
         })();
 
         // Bar for kegiatan

@@ -1,15 +1,4 @@
 <x-app-layout>
-    {{-- <x-slot name="header">
-        <div class="flex justify-between items-center">
-            <h2 class="font-bold text-2xl text-gray-800 leading-tight">
-                {{ __('Detail Saldo Pegawai') }} - {{ $employee->nama }}
-            </h2>
-            <div class="text-sm text-gray-600">
-                {{ Carbon\Carbon::now()->format('d F Y') }}
-            </div>
-        </div>
-    </x-slot> --}}
-
     <div class="py-8">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
             
@@ -133,8 +122,6 @@
                                     <tr>
                                         <th class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">LPJ</th>
                                         <th class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Kegiatan</th>
-                                        <th class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Role</th>
-                                        <th class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Tugas</th>
                                         <th class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Transport</th>
                                         <th class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Uang Harian</th>
                                         <th class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Total</th>
@@ -167,20 +154,6 @@
                                             </div>
                                             <div class="text-xs text-gray-500 mt-1">
                                                 <i class="fas fa-calendar mr-1"></i>{{ $participation->lpj->tanggal_kegiatan }}
-                                            </div>
-                                        </td>
-                                        <td class="px-6 py-4">
-                                            <span class="px-3 py-1 text-xs font-semibold rounded-full 
-                                                {{ $participation->role == 'KETUA' ? 'bg-blue-100 text-blue-800' : 
-                                                   ($participation->role == 'ANGGOTA' ? 'bg-green-100 text-green-800' : 
-                                                   ($participation->role == 'PENDAMPING' ? 'bg-purple-100 text-purple-800' : 'bg-gray-100 text-gray-800')) }}">
-                                                {{ $participation->role == 'KETUA' ? 'PJ' : $participation->role }}
-                                            </span>
-                                        </td>
-                                        <td class="px-6 py-4">
-                                            <div class="flex items-center text-sm text-gray-900">
-                                                <i class="fas fa-calendar-day text-orange-500 mr-2"></i>
-                                                {{ $participation->lama_tugas_hari }} hari
                                             </div>
                                         </td>
                                         <td class="px-6 py-4">
@@ -266,40 +239,6 @@
                             </div>
                         </div>
                         <div class="p-6 space-y-4">
-                            <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                                <div class="flex items-center justify-between">
-                                    <div class="flex items-center">
-                                        <i class="fas fa-file-alt text-blue-600 mr-2"></i>
-                                        <span class="text-sm font-medium text-blue-800">Total LPJ</span>
-                                    </div>
-                                    <span class="text-2xl font-bold text-blue-600">{{ $participations->count() }}</span>
-                                </div>
-                            </div>
-
-                            <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-                                <div class="flex items-center justify-between mb-2">
-                                    <div class="flex items-center">
-                                        <i class="fas fa-car text-yellow-600 mr-2"></i>
-                                        <span class="text-sm font-medium text-yellow-800">Transport</span>
-                                    </div>
-                                </div>
-                                <div class="text-xl font-bold text-yellow-600">
-                                    Rp {{ number_format($totalTransport ?? 0, 0, ',', '.') }}
-                                </div>
-                            </div>
-
-                            <div class="bg-purple-50 border border-purple-200 rounded-lg p-4">
-                                <div class="flex items-center justify-between mb-2">
-                                    <div class="flex items-center">
-                                        <i class="fas fa-money-bill-wave text-purple-600 mr-2"></i>
-                                        <span class="text-sm font-medium text-purple-800">Uang Harian</span>
-                                    </div>
-                                </div>
-                                <div class="text-xl font-bold text-purple-600">
-                                    Rp {{ number_format($totalPerDiem ?? 0, 0, ',', '.') }}
-                                </div>
-                            </div>
-
                             <div class="bg-green-50 border border-green-200 rounded-lg p-4">
                                 <div class="flex items-center justify-between mb-2">
                                     <div class="flex items-center">
@@ -363,7 +302,7 @@
                     </div>
 
                     <!-- Quick Actions Card -->
-                    <div class="bg-white rounded-2xl shadow-lg border border-gray-100">
+                    {{-- <div class="bg-white rounded-2xl shadow-lg border border-gray-100">
                         <div class="bg-gradient-to-r from-gray-50 to-gray-100 px-6 py-4 border-b border-gray-200 rounded-t-2xl">
                             <div class="flex items-center">
                                 <div class="flex items-center justify-center w-10 h-10 bg-indigo-600 text-white rounded-xl">
@@ -392,10 +331,10 @@
                                 <i class="fas fa-arrow-left mr-2"></i>Kembali ke Daftar
                             </a>
                         </div>
-                    </div>
+                    </div> --}}
 
                     <!-- Employee Stats Card -->
-                    <div class="bg-gradient-to-br from-teal-500 to-cyan-600 rounded-2xl shadow-lg text-white p-6">
+                    {{-- <div class="bg-gradient-to-br from-teal-500 to-cyan-600 rounded-2xl shadow-lg text-white p-6">
                         <div class="flex items-center mb-4">
                             <div class="flex items-center justify-center w-10 h-10 bg-white bg-opacity-20 rounded-xl">
                                 <i class="fas fa-user-tie"></i>
@@ -428,7 +367,7 @@
                                 </div>
                             </div>
                         </div>
-                    </div>
+                    </div> --}}
                 </div>
             </div>
         </div>

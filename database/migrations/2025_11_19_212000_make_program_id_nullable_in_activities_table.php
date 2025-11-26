@@ -11,12 +11,8 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('activities', function (Blueprint $table) {
-            $table->id();
-            $table->string('kode')->unique();
-            $table->string('nama');
-            $table->enum('sumber_dana', ['BOK', 'DAK', 'LAINNYA'])->default('BOK');
-            $table->timestamps();
+        Schema::table('activities', function (Blueprint $table) {
+            $table->foreignId('program_id')->nullable()->change();
         });
     }
 
@@ -25,6 +21,8 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('activities');
+        Schema::table('activities', function (Blueprint $table) {
+            $table->foreignId('program_id')->nullable(false)->change();
+        });
     }
 };

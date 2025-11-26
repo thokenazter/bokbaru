@@ -28,7 +28,7 @@ class LpjController extends Controller
         $user = $request->user();
         $isAdmin = $user && ($user->isSuperAdmin() || $user->email === 'admin@admin.com');
 
-        $query = Lpj::with(['participants.employee'])
+        $query = Lpj::with(['participants.employee', 'participants.borrowedEmployee'])
             ->when(!$isAdmin, fn($q) => $q->where('created_by', $user->id));
         
         // Live search by kegiatan, no_surat, atau tanggal
@@ -218,26 +218,26 @@ class LpjController extends Controller
         }
         
         // Search existing activities
-        $activities = Activity::where('nama', 'LIKE', "%{$search}%")
+        $activities = Activity::where('name', 'LIKE', "%{$search}%")
             ->limit(10)
-            ->get(['id', 'nama']);
+            ->get(['id', 'name']);
         
         $results = $activities->map(function($activity) {
             return [
-                'id' => $activity->nama,
-                'text' => $activity->nama,
-                'nama' => $activity->nama,
+                'id' => $activity->name,
+                'text' => $activity->name,
+                'name' => $activity->name,
                 'existing' => true
             ];
         });
         
         // If no exact match found and search is not empty, suggest to create new
-        $exactMatch = $activities->where('nama', $search)->first();
+        $exactMatch = $activities->where('name', $search)->first();
         if (!$exactMatch && strlen($search) >= 3) {
             $results->prepend([
                 'id' => $search,
                 'text' => $search . ' (Buat Baru)',
-                'nama' => $search,
+                'name' => $search,
                 'existing' => false,
                 'new_activity' => true
             ]);
@@ -260,12 +260,12 @@ class LpjController extends Controller
         }
         
         // Check if activity already exists (case insensitive)
-        $existingActivity = Activity::whereRaw('LOWER(nama) = ?', [strtolower($activityName)])->first();
+        $existingActivity = Activity::whereRaw('LOWER(name) = ?', [strtolower($activityName)])->first();
         
         if (!$existingActivity) {
             // Create new activity
             $newActivity = Activity::create([
-                'nama' => $activityName
+                'name' => $activityName
             ]);
             
             return $newActivity;
@@ -286,15 +286,15 @@ class LpjController extends Controller
         $activityName = trim($request->nama);
         
         // Check if activity already exists (case insensitive)
-        $existingActivity = Activity::whereRaw('LOWER(nama) = ?', [strtolower($activityName)])->first();
+        $existingActivity = Activity::whereRaw('LOWER(name) = ?', [strtolower($activityName)])->first();
         
         if ($existingActivity) {
             return response()->json([
                 'success' => true,
                 'activity' => [
-                    'id' => $existingActivity->nama,
-                    'text' => $existingActivity->nama,
-                    'nama' => $existingActivity->nama,
+                    'id' => $existingActivity->name,
+                    'text' => $existingActivity->name,
+                    'name' => $existingActivity->name,
                     'existing' => true
                 ],
                 'message' => 'Kegiatan sudah ada sebelumnya.'
@@ -303,15 +303,15 @@ class LpjController extends Controller
 
         // Create new activity
         $newActivity = Activity::create([
-            'nama' => $activityName
+            'name' => $activityName
         ]);
 
         return response()->json([
             'success' => true,
             'activity' => [
-                'id' => $newActivity->nama,
-                'text' => $newActivity->nama,
-                'nama' => $newActivity->nama,
+                'id' => $newActivity->name,
+                'text' => $newActivity->name,
+                'name' => $newActivity->name,
                 'existing' => false,
                 'new_activity' => true
             ],
@@ -349,6 +349,7 @@ class LpjController extends Controller
             foreach ($request->participants as $participantData) {
                 $lpj->participants()->create([
                     'employee_id' => $participantData['employee_id'],
+                    'credited_employee_id' => $participantData['credited_employee_id'] ?? $participantData['employee_id'],
                     'role' => $participantData['role'],
                     'lama_tugas_hari' => $participantData['lama_tugas_hari'],
                     'transport_amount' => $participantData['transport_amount'],
@@ -363,7 +364,7 @@ class LpjController extends Controller
         // Auto-generate Word document
         try {
             // Load participants for document generation
-            $lpj->load(['participants.employee']);
+            $lpj->load(['participants.employee', 'participants.borrowedEmployee']);
             
             $documentService = new LpjDocumentService();
             $documentService->generateDocument($lpj);
@@ -439,7 +440,7 @@ class LpjController extends Controller
     public function show(Request $request, Lpj $lpj)
     {
         $this->authorize('view', $lpj);
-        $lpj->load(['participants.employee', 'createdBy']);
+        $lpj->load(['participants.employee', 'participants.borrowedEmployee', 'createdBy']);
         return view('lpjs.show', compact('lpj'));
     }
 
@@ -451,7 +452,7 @@ class LpjController extends Controller
         $this->authorize('update', $lpj);
         $employees = Employee::all();
         
-        $lpj->load('participants.employee');
+        $lpj->load(['participants.employee', 'participants.borrowedEmployee']);
         
         return view('lpjs.edit', compact('lpj', 'employees'));
     }
@@ -488,6 +489,7 @@ class LpjController extends Controller
             foreach ($request->participants as $participantData) {
                 $lpj->participants()->create([
                     'employee_id' => $participantData['employee_id'],
+                    'credited_employee_id' => $participantData['credited_employee_id'] ?? $participantData['employee_id'],
                     'role' => $participantData['role'],
                     'lama_tugas_hari' => $participantData['lama_tugas_hari'],
                     'transport_amount' => $participantData['transport_amount'],

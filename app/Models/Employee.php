@@ -28,6 +28,11 @@ class Employee extends Model
         return $this->hasMany(LpjParticipant::class);
     }
 
+    public function creditedLpjParticipants(): HasMany
+    {
+        return $this->hasMany(LpjParticipant::class, 'credited_employee_id');
+    }
+
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
@@ -40,7 +45,7 @@ class Employee extends Model
      */
     public function getTotalSaldoAttribute()
     {
-        return $this->lpjParticipants()->sum('total_amount');
+        return $this->creditedLpjParticipants()->sum('total_amount');
     }
 
     /**
@@ -48,7 +53,7 @@ class Employee extends Model
      */
     public function getTotalTransportAttribute()
     {
-        return $this->lpjParticipants()->sum('transport_amount');
+        return $this->creditedLpjParticipants()->sum('transport_amount');
     }
 
     /**
@@ -56,7 +61,7 @@ class Employee extends Model
      */
     public function getTotalPerDiemAttribute()
     {
-        return $this->lpjParticipants()->sum('per_diem_amount');
+        return $this->creditedLpjParticipants()->sum('per_diem_amount');
     }
 
     public function saldoEntries(): HasMany
@@ -69,6 +74,6 @@ class Employee extends Model
      */
     public function getTotalLpjCountAttribute()
     {
-        return $this->lpjParticipants()->count();
+        return $this->creditedLpjParticipants()->count();
     }
 }

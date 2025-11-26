@@ -37,18 +37,39 @@ class RabKegiatanController extends Controller
             ->filter();
 
         $created = 0;
+        $newKegiatan = null;
         foreach ($names as $name) {
             // Avoid duplicate by same menu + name
             $exists = RabKegiatan::where('rab_menu_id', $menuId)->where('name', $name)->exists();
             if ($exists) continue;
-            RabKegiatan::create([
+            $kegiatan = RabKegiatan::create([
                 'rab_menu_id' => $menuId,
                 'name' => $name,
             ]);
             $created++;
+            if (!$newKegiatan) {
+                $newKegiatan = $kegiatan; // Store the first created kegiatan
+            }
         }
 
         $message = $created > 1 ? "$created kegiatan ditambahkan." : ($created === 1 ? '1 kegiatan ditambahkan.' : 'Tidak ada kegiatan baru ditambahkan (duplikat).');
+
+        // If request expects JSON (for inline creation)
+        if ($request->expectsJson()) {
+            if ($created > 0 && $newKegiatan) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Kegiatan berhasil ditambahkan.',
+                    'kegiatan_id' => $newKegiatan->id,
+                    'kegiatan_name' => $newKegiatan->name
+                ]);
+            } else {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Tidak ada kegiatan baru ditambahkan (duplikat).'
+                ], 422);
+            }
+        }
 
         if ($request->boolean('add_more')) {
             return redirect()->route('rab-kegiatans.create', ['rab_menu_id' => $menuId])

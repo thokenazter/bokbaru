@@ -58,6 +58,26 @@
                                     <span class="ml-auto inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800">Admin</span>
                                 </a>
                                 @endif
+                                @if(auth()->check() && auth()->user()->isSuperAdmin())
+                                <a href="{{ route('bok.ledger.page') }}" class="group flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-700 transition duration-150 ease-in-out {{ request()->routeIs('bok.ledger.page') ? 'bg-blue-50 text-blue-700' : '' }}">
+                                    <svg class="w-4 h-4 mr-3 text-gray-400 group-hover:text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h10M5 20h14M5 4h14" />
+                                    </svg>
+                                    BKU (Ledger)
+                                </a>
+                                <a href="{{ route('bok.templates.index') }}" class="group flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-700 transition duration-150 ease-in-out {{ request()->routeIs('bok.templates.*') ? 'bg-blue-50 text-blue-700' : '' }}">
+                                    <svg class="w-4 h-4 mr-3 text-gray-400 group-hover:text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14M12 12l-1.586-1.586a2 2 0 00-2.828 0L6 12" />
+                                    </svg>
+                                    Template Manager
+                                </a>
+                                <a href="{{ route('bok.recon.index') }}" class="group flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-700 transition duration-150 ease-in-out {{ request()->routeIs('bok.recon.*') ? 'bg-blue-50 text-blue-700' : '' }}">
+                                    <svg class="w-4 h-4 mr-3 text-gray-400 group-hover:text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h10M5 4h14" />
+                                    </svg>
+                                    Rekonsiliasi Bank
+                                </a>
+                                @endif
                                 <a href="{{ route('rabs.index') }}" class="group flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-700 transition duration-150 ease-in-out {{ request()->routeIs('rabs.*') ? 'bg-blue-50 text-blue-700' : '' }}">
                                     <svg class="w-4 h-4 mr-3 text-gray-400 group-hover:text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7h18M3 12h12M3 17h6" />
@@ -319,10 +339,14 @@
             </x-responsive-nav-link>
             
             <!-- Master Data Section -->
-                <div class="border-t border-gray-200 pt-2">
-                    <div class="px-4 py-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                        Master Data
-                    </div>
+                <div class="border-t border-gray-200 pt-2" x-data="{ masterDataOpen: false }">
+                    <button @click="masterDataOpen = !masterDataOpen" class="w-full flex items-center justify-between px-4 py-2 text-xs font-semibold text-gray-500 uppercase tracking-wider hover:bg-gray-50">
+                        <span>Master Data</span>
+                        <svg class="w-4 h-4 transition-transform duration-200" :class="{'rotate-180': masterDataOpen}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
+                        </svg>
+                    </button>
+                    <div x-show="masterDataOpen" x-transition class="space-y-1">
                 <x-responsive-nav-link href="{{ route('employees.index') }}" :active="request()->routeIs('employees.*')" class="flex items-center pl-8">
                     <svg class="w-4 h-4 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z"></path>
@@ -391,7 +415,8 @@
                         <span class="ml-2 inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800">Admin</span>
                     </x-responsive-nav-link>
                 @endif
-            </div>
+                    </div>
+                </div>
             
             <x-responsive-nav-link href="{{ route('lpjs.index') }}" :active="request()->routeIs('lpjs.*')" class="flex items-center">
                 <svg class="w-4 h-4 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -406,7 +431,28 @@
                 </svg>
                 {{ __('RAB') }}
             </x-responsive-nav-link>
-            
+
+            <x-responsive-nav-link href="{{ route('poa.index') }}" :active="request()->routeIs('poa.*')" class="flex items-center">
+                <svg class="w-4 h-4 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6M5 7h14M5 7a2 2 0 00-2 2v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2" />
+                </svg>
+                {{ __('POA') }}
+            </x-responsive-nav-link>
+
+            <x-responsive-nav-link href="{{ route('tiba-berangkats.index') }}" :active="request()->routeIs('tiba-berangkats.*')" class="flex items-center">
+                <svg class="w-4 h-4 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                </svg>
+                {{ __('Tiba Berangkat') }}
+            </x-responsive-nav-link>
+
+            <x-responsive-nav-link href="{{ route('allocations.index') }}" :active="request()->routeIs('allocations.*')" class="flex items-center">
+                <svg class="w-4 h-4 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                </svg>
+                {{ __('Alokasi Kegiatan') }}
+            </x-responsive-nav-link>
+
             <x-responsive-nav-link href="{{ Auth::user()->employee_id ? route('employee-saldo.show', Auth::user()->employee_id) : route('employee-saldo.index') }}" :active="request()->routeIs('employee-saldo.*')" class="flex items-center">
                 <svg class="w-4 h-4 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1"></path>
@@ -416,21 +462,25 @@
         </div>
 
         <!-- Responsive Settings Options -->
-        <div class="pt-4 pb-1 border-t border-gray-200">
-            <div class="flex items-center px-4">
-                @if (Laravel\Jetstream\Jetstream::managesProfilePhotos())
-                    <div class="shrink-0 me-3">
-                        <img class="size-10 rounded-full object-cover" src="{{ Auth::user()->profile_photo_url }}" alt="{{ Auth::user()->name }}" />
+        <div class="pt-4 pb-1 border-t border-gray-200" x-data="{ profileOpen: false }">
+            <button @click="profileOpen = !profileOpen" class="w-full flex items-center justify-between px-4 py-2 hover:bg-gray-50">
+                <div class="flex items-center">
+                    @if (Laravel\Jetstream\Jetstream::managesProfilePhotos())
+                        <div class="shrink-0 me-3">
+                            <img class="size-10 rounded-full object-cover" src="{{ Auth::user()->profile_photo_url }}" alt="{{ Auth::user()->name }}" />
+                        </div>
+                    @endif
+
+                    <div class="text-left">
+                        <div class="font-medium text-base text-gray-800">{{ Auth::user()->name }}</div>
+                        <div class="font-medium text-sm text-gray-500">{{ Auth::user()->email }}</div>
                     </div>
-                @endif
-
-                <div>
-                    <div class="font-medium text-base text-gray-800">{{ Auth::user()->name }}</div>
-                    <div class="font-medium text-sm text-gray-500">{{ Auth::user()->email }}</div>
                 </div>
-            </div>
-
-                <div class="mt-3 space-y-1">
+                <svg class="w-4 h-4 transition-transform duration-200" :class="{'rotate-180': profileOpen}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
+                </svg>
+            </button>
+            <div x-show="profileOpen" x-transition class="mt-3 space-y-1">
                     <!-- Account Management -->
                     <x-responsive-nav-link href="{{ route('profile.show') }}" :active="request()->routeIs('profile.show')">
                         {{ __('Profile') }}

@@ -557,6 +557,7 @@
                                                             search: "",
                                                             employees: @json($employeesJson),
                                                             selected: @json($selectedIds),
+                                                            borrowed: @json($meta['borrowed_map'] ?? []),
                                                             limit: {{ (int) ($participantLimit ?? 0) }},
                                                             warn: "",
                                                             toggle(id) {
@@ -571,9 +572,6 @@
                                                                     }
                                                                     this.selected = [...this.selected, id];
                                                                 }
-                                                                // sort by employee name for stable order
-                                                                const name = (i) => (this.employees.find(e => e.id === i)?.nama || "").toLowerCase();
-                                                                this.selected.sort((a,b) => name(a).localeCompare(name(b)));
                                                             },
                                                             isChecked(id) { return this.selected.includes(parseInt(id)); },
                                                             get filtered() {
@@ -635,6 +633,32 @@
                                                         </div>
                                                     </div>
                                                     <input type="hidden" name="participant_ids" :value="(selected || []).join(',')">
+                                                    <!-- Per-bulan Pinjam Nama -->
+                                                    <div class="mt-3">
+                                                        <div class="text-xs font-semibold text-gray-700 mb-1 flex items-center">
+                                                            <i class="fas fa-user-tag text-indigo-600 mr-2"></i>Pinjam Nama per Peserta (opsional)
+                                                        </div>
+                                                        <template x-if="(selected || []).length === 0">
+                                                            <div class="text-xs text-gray-500">Tidak ada peserta dipilih.</div>
+                                                        </template>
+                                                        <div class="space-y-2" x-show="(selected || []).length > 0">
+                                                            <template x-for="id in selected" :key="'borrow-'+id">
+                                                                <div class="flex items-center gap-3">
+                                                                    <div class="w-1/3 text-sm text-gray-700 truncate" x-text="getName(id)"></div>
+                                                                    <div class="flex-1">
+                                                                        <select class="w-full rounded-lg border-gray-300 text-sm" x-model.number="borrowed[id]">
+                                                                            <option :value="null">Tidak Pinjam</option>
+                                                                            <template x-for="e in employees" :key="'opt-'+e.id">
+                                                                                <option :value="e.id" x-text="e.nama"></option>
+                                                                            </template>
+                                                                        </select>
+                                                                    </div>
+                                                                </div>
+                                                            </template>
+                                                            <input type="hidden" name="borrowed_map" :value="JSON.stringify(borrowed || {})">
+                                                            <p class="text-[11px] text-gray-500">Nama dokumen SPPT/SPPD akan memakai ASN terpilih, saldo tetap masuk ke pelaksana.</p>
+                                                        </div>
+                                                    </div>
                                                     <template x-if="warn"><div class="mt-2 text-xs text-red-600">⚠️ <span x-text="warn"></span></div></template>
                                                         <p class="text-xs text-gray-500 mt-1">Kosongkan untuk memakai peserta POA (umum).</p>
                                                     </div>
@@ -704,14 +728,27 @@
                                                 @endif
                                                 @if(!empty($ids))
                                                     <div class="mb-3 text-sm text-gray-700">
-                                                        <span class="font-medium">Peserta Bulan:</span>
+                                                        <span class="font-medium">Peserta Bulan (Pelaksana → Nama Dokumen):</span>
                                                         @php
-                                                            $names = collect($ids)->map(function($id) use ($employeeMap){
+                                                            $map = (array) ($meta['borrowed_map'] ?? []);
+                                                            $names = collect($ids)->map(function($id) use ($employeeMap, $map){
                                                                 $e = $employeeMap[$id] ?? null;
-                                                                return $e ? ($e->nama . ($e->pangkat_golongan ? ' ('.$e->pangkat_golongan.')' : '')) : null;
+                                                                if (!$e) return null;
+                                                                $label = $e->nama;
+                                                                if (!empty($e->pangkat_golongan)) {
+                                                                    $label .= ' (' . $e->pangkat_golongan . ')';
+                                                                }
+                                                                $bid = $map[$id] ?? null;
+                                                                if ($bid) {
+                                                                    $b = $employeeMap[$bid] ?? null;
+                                                                    if ($b) {
+                                                                        $label .= ' → ' . $b->nama;
+                                                                    }
+                                                                }
+                                                                return $label;
                                                             })->filter()->values();
                                                         @endphp
-                                                        {{ $names->take(5)->implode(', ') }}@if($names->count()>5) dan {{ $names->count()-5 }} lainnya @endif
+                                                        {{ $names->take(4)->implode(', ') }}@if($names->count()>4) dan {{ $names->count()-4 }} lainnya @endif
                                                     </div>
                                                 @else
                                                     <div class="mb-3 text-sm text-gray-700">
@@ -727,7 +764,12 @@
                                                     </div>
                                                 @endif
                                                 @if($claimInfo['allowed'] ?? false)
-                                                    <form method="POST" action="{{ route('poa.claim', $poa) }}" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                                    <form method="POST" action="{{ route('poa.claim', $poa) }}" class="grid grid-cols-1 md:grid-cols-2 gap-3" x-data='{
+                                                        employees: @json(($employeeMap ?? collect())->map(fn($e)=>['id'=>(int)$e->id,'nama'=>$e->nama,'pangkat'=>$e->pangkat_golongan])->values()),
+                                                        selected: @json((array) (($claimInfo['participant_ids'] ?? []) ?: $poa->participants->pluck("employee_id")->map(fn($i)=>(int)$i)->values()->all())),
+                                                        borrowed: @json((array) ($meta['borrowed_map'] ?? [])),
+                                                        getName(id){ const e=this.employees.find(x=>x.id===parseInt(id)); return e? (e.nama + (e.pangkat?` (${e.pangkat})`:'')) : ('ID '+id); }
+                                                    }'>
                                                         @csrf
                                                         <input type="hidden" name="month" value="{{ $m }}">
                                                         <input type="hidden" name="jumlah_desa_darat" value="{{ $jumlahDaratForm }}">
@@ -790,6 +832,31 @@
                                                         <div class="md:col-span-2">
                                                             <button class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg">Buat SPPT &amp; SPPD</button>
                                                             <p class="text-xs text-gray-500 mt-2">Data surat akan digunakan untuk otomatis mengisi SPPT dan SPPD.</p>
+                                                        </div>
+                                                        <div class="md:col-span-2 mt-2 p-3 border border-gray-200 rounded-lg bg-gray-50">
+                                                            <div class="text-xs font-semibold text-gray-700 mb-2 flex items-center">
+                                                                <i class="fas fa-user-tag text-indigo-600 mr-2"></i>Pinjam Nama per Peserta (opsional)
+                                                            </div>
+                                                            <template x-if="(selected||[]).length===0">
+                                                                <div class="text-xs text-gray-500">Tidak ada peserta bulan.</div>
+                                                            </template>
+                                                            <div class="space-y-2" x-show="(selected||[]).length>0">
+                                                                <template x-for="id in selected" :key="'claim-borrow-'+id">
+                                                                    <div class="flex items-center gap-3">
+                                                                        <div class="w-1/3 text-sm text-gray-700 truncate" x-text="getName(id)"></div>
+                                                                        <div class="flex-1">
+                                                                            <select class="w-full rounded-lg border-gray-300 text-sm" x-model.number="borrowed[id]">
+                                                                                <option :value="null">Tidak Pinjam</option>
+                                                                                <template x-for="e in employees" :key="'optc-'+e.id">
+                                                                                    <option :value="e.id" x-text="e.nama"></option>
+                                                                                </template>
+                                                                            </select>
+                                                                        </div>
+                                                                    </div>
+                                                                </template>
+                                                                <input type="hidden" name="borrowed_map" :value="JSON.stringify(borrowed || {})">
+                                                                <p class="text-[11px] text-gray-500 mt-1">Nama dokumen SPPT/SPPD akan memakai ASN terpilih, saldo tetap masuk ke pelaksana.</p>
+                                                            </div>
                                                         </div>
                                                     </form>
                                                 @endif

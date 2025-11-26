@@ -11,8 +11,10 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('activities', function (Blueprint $table) {
-            $table->dropColumn(['kode', 'sumber_dana']);
+        Schema::create('programs', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->timestamps();
         });
     }
 
@@ -21,9 +23,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('activities', function (Blueprint $table) {
-            $table->string('kode')->nullable()->after('id');
-            $table->string('sumber_dana')->nullable()->after('nama');
-        });
+        Schema::dropIfExists('programs');
     }
 };

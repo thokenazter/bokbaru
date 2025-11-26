@@ -37,23 +37,23 @@ class EmployeeSaldoController extends Controller
                 ->pluck('kegiatan')
                 ->filter()
                 ->unique();
-            $query->whereHas('lpjParticipants.lpj', function ($q) use ($user) {
+            $query->whereHas('creditedLpjParticipants.lpj', function ($q) use ($user) {
                 $q->where('created_by', $user->id);
             });
 
             // Precompute scoped sums and counts for performance and view usage
             $query->withSum([
-                'lpjParticipants as total_transport_scoped' => function ($q) use ($user) {
+                'creditedLpjParticipants as total_transport_scoped' => function ($q) use ($user) {
                     $q->whereHas('lpj', fn($l) => $l->where('created_by', $user->id));
                 }
             ], 'transport_amount')
             ->withSum([
-                'lpjParticipants as total_per_diem_scoped' => function ($q) use ($user) {
+                'creditedLpjParticipants as total_per_diem_scoped' => function ($q) use ($user) {
                     $q->whereHas('lpj', fn($l) => $l->where('created_by', $user->id));
                 }
             ], 'per_diem_amount')
             ->withSum([
-                'lpjParticipants as total_saldo_scoped' => function ($q) use ($user) {
+                'creditedLpjParticipants as total_saldo_scoped' => function ($q) use ($user) {
                     $q->whereHas('lpj', fn($l) => $l->where('created_by', $user->id));
                 }
             ], 'total_amount')
@@ -72,12 +72,12 @@ class EmployeeSaldoController extends Controller
             ]);
         } else {
             // Admins: only employees that have been used in LPJ (any creator)
-            $query->whereHas('lpjParticipants')
-                ->withSum('lpjParticipants as total_transport_scoped', 'transport_amount')
-                ->withSum('lpjParticipants as total_per_diem_scoped', 'per_diem_amount')
-                ->withSum('lpjParticipants as total_saldo_scoped', 'total_amount')
+            $query->whereHas('creditedLpjParticipants')
+                ->withSum('creditedLpjParticipants as total_transport_scoped', 'transport_amount')
+                ->withSum('creditedLpjParticipants as total_per_diem_scoped', 'per_diem_amount')
+                ->withSum('creditedLpjParticipants as total_saldo_scoped', 'total_amount')
                 ->withSum('saldoEntries as total_optional_scoped', 'amount')
-                ->withCount('lpjParticipants as total_lpj_count_scoped');
+                ->withCount('creditedLpjParticipants as total_lpj_count_scoped');
         }
 
         // Sort by combined scoped total saldo (LPJ + optional)
@@ -113,7 +113,7 @@ class EmployeeSaldoController extends Controller
         // Load participations.
         // For non-admins: if viewing own saldo, include all; otherwise scope to LPJ created by the user
         $isSelf = !is_null($user->employee_id) && (int)$user->employee_id === (int)$employee->id;
-        $participations = $employee->lpjParticipants()
+        $participations = $employee->creditedLpjParticipants()
             ->when(!$isAdmin && !$isSelf, function ($q) use ($user) {
                 $q->whereHas('lpj', fn($l) => $l->where('created_by', $user->id));
             })

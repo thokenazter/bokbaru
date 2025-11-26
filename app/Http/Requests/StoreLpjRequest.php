@@ -36,6 +36,8 @@ class StoreLpjRequest extends FormRequest
             'participants' => ['required', 'array', 'min:1'],
             'participants.*.employee_id' => ['required', 'exists:employees,id'],
             'participants.*.role' => ['nullable', Rule::in(['KETUA', 'ANGGOTA', 'PENDAMPING', 'LAINNYA'])],
+            'participants.*.credited_employee_id' => ['nullable', 'exists:employees,id'],
+            'participants.*.lama_tugas_hari' => ['required', 'integer', 'min:1'],
             'participants.*.transport_amount' => ['required', 'numeric', 'min:0'],
             'participants.*.per_diem_rate' => ['required', 'numeric', 'min:0'],
             'participants.*.per_diem_days' => ['required', 'integer', 'min:0'],

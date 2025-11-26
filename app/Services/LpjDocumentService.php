@@ -17,8 +17,8 @@ class LpjDocumentService
      */
     public function generateDocument(Lpj $lpj)
     {
-        // Load participants to get count
-        $lpj->load(['participants.employee']);
+        // Load participants to get count (include borrowed name data)
+        $lpj->load(['participants.employee', 'participants.borrowedEmployee']);
         $participantCount = $lpj->participants->count();
         
         // Load template based on LPJ type and participant count
@@ -101,7 +101,7 @@ class LpjDocumentService
     private function replaceTemplateVariables(TemplateProcessor $templateProcessor, Lpj $lpj)
     {
         // Load participants
-        $lpj->load(['participants.employee']);
+        $lpj->load(['participants.employee', 'participants.borrowedEmployee']);
         
         // Basic LPJ information
         $templateProcessor->setValue('NO_SURAT', $lpj->no_surat);
@@ -151,16 +151,22 @@ class LpjDocumentService
         // Replace individual participant data for specific templates
         foreach ($participants as $index => $participant) {
             $participantNumber = $index + 1;
-            
+
+            $documentEmployee = $participant->document_employee ?? $participant->employee;
+            $employeeName = $documentEmployee?->nama ?? '';
+            $employeeNip = $documentEmployee?->nip ?? '';
+            $employeePangkat = $documentEmployee?->pangkat_golongan ?? '';
+            $employeeJabatan = $documentEmployee?->jabatan ?? '';
+
             // Basic participant info
-            $templateProcessor->setValue("PESERTA{$participantNumber}_NAMA", $participant->employee->nama);
-            $templateProcessor->setValue("PESERTA{$participantNumber}_NIP", $participant->employee->nip);
-            $templateProcessor->setValue("PESERTA{$participantNumber}_PANGKAT", $participant->employee->pangkat_golongan);
-            $templateProcessor->setValue("PESERTA{$participantNumber}_JABATAN", $participant->employee->jabatan);
+            $templateProcessor->setValue("PESERTA{$participantNumber}_NAMA", $employeeName);
+            $templateProcessor->setValue("PESERTA{$participantNumber}_NIP", $employeeNip);
+            $templateProcessor->setValue("PESERTA{$participantNumber}_PANGKAT", $employeePangkat);
+            $templateProcessor->setValue("PESERTA{$participantNumber}_JABATAN", $employeeJabatan);
             $templateProcessor->setValue("PESERTA{$participantNumber}_ROLE", $participant->role);
-            
+
             // Add tanggal lahir with multiple formats
-            $tanggalLahir = $participant->employee->tanggal_lahir;
+            $tanggalLahir = $documentEmployee?->tanggal_lahir;
             if ($tanggalLahir) {
                 $templateProcessor->setValue("PESERTA{$participantNumber}_TANGGAL_LAHIR", $tanggalLahir->format('d/m/Y'));
                 $templateProcessor->setValue("PESERTA{$participantNumber}_TANGGAL_LAHIR_INDO", DateHelper::formatIndonesian($tanggalLahir));
@@ -190,12 +196,12 @@ class LpjDocumentService
             $templateProcessor->setValue("PESERTA{$participantNumber}_TRANSPORT_TERBILANG_TITLE", TerbilangHelper::rupiahTitle($participant->transport_amount));
             $templateProcessor->setValue("PESERTA{$participantNumber}_UANG_HARIAN_TERBILANG_TITLE", TerbilangHelper::rupiahTitle($participant->per_diem_amount));
             $templateProcessor->setValue("PESERTA{$participantNumber}_TOTAL_TERBILANG_TITLE", TerbilangHelper::rupiahTitle($participant->total_amount));
-            
+
             // Additional aliases for flexibility
-            $templateProcessor->setValue("NAMA_PESERTA{$participantNumber}", $participant->employee->nama);
-            $templateProcessor->setValue("NIP_PESERTA{$participantNumber}", $participant->employee->nip);
-            $templateProcessor->setValue("PANGKAT_PESERTA{$participantNumber}", $participant->employee->pangkat_golongan);
-            $templateProcessor->setValue("JABATAN_PESERTA{$participantNumber}", $participant->employee->jabatan);
+            $templateProcessor->setValue("NAMA_PESERTA{$participantNumber}", $employeeName);
+            $templateProcessor->setValue("NIP_PESERTA{$participantNumber}", $employeeNip);
+            $templateProcessor->setValue("PANGKAT_PESERTA{$participantNumber}", $employeePangkat);
+            $templateProcessor->setValue("JABATAN_PESERTA{$participantNumber}", $employeeJabatan);
             
             // Tanggal lahir aliases
             if ($tanggalLahir) {
@@ -284,15 +290,16 @@ class LpjDocumentService
             foreach ($participants as $index => $participant) {
                 $rowIndex = $index + 1;
                 
+                $documentEmployee = $participant->document_employee ?? $participant->employee;
                 $templateProcessor->setValue("PESERTA_NO#{$rowIndex}", $rowIndex);
-                $templateProcessor->setValue("PESERTA_NAMA#{$rowIndex}", $participant->employee->nama);
-                $templateProcessor->setValue("PESERTA_NIP#{$rowIndex}", $participant->employee->nip);
-                $templateProcessor->setValue("PESERTA_PANGKAT#{$rowIndex}", $participant->employee->pangkat_golongan);
-                $templateProcessor->setValue("PESERTA_JABATAN#{$rowIndex}", $participant->employee->jabatan);
+                $templateProcessor->setValue("PESERTA_NAMA#{$rowIndex}", $documentEmployee?->nama ?? '');
+                $templateProcessor->setValue("PESERTA_NIP#{$rowIndex}", $documentEmployee?->nip ?? '');
+                $templateProcessor->setValue("PESERTA_PANGKAT#{$rowIndex}", $documentEmployee?->pangkat_golongan ?? '');
+                $templateProcessor->setValue("PESERTA_JABATAN#{$rowIndex}", $documentEmployee?->jabatan ?? '');
                 $templateProcessor->setValue("PESERTA_ROLE#{$rowIndex}", $participant->role);
-                
+
                 // Add tanggal lahir for table
-                $tanggalLahir = $participant->employee->tanggal_lahir;
+                $tanggalLahir = $documentEmployee?->tanggal_lahir;
                 $templateProcessor->setValue("PESERTA_TANGGAL_LAHIR#{$rowIndex}", 
                     $tanggalLahir ? $tanggalLahir->format('d/m/Y') : '-'
                 );

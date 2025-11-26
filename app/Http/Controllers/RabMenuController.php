@@ -28,6 +28,16 @@ class RabMenuController extends Controller
         ]);
 
         $menu = RabMenu::create($validated);
+
+        // If request expects JSON (for inline creation)
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Rincian Menu berhasil ditambahkan.',
+                'menu' => $menu
+            ]);
+        }
+
         // After creating a Rincian Menu, continue to add Kegiatan for this menu
         return redirect()->route('rab-kegiatans.create', ['rab_menu_id' => $menu->id])
             ->with('success', 'Rincian Menu ditambahkan. Lanjut isi Kegiatan untuk menu ini.');

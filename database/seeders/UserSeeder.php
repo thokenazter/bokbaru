@@ -14,29 +14,29 @@ class UserSeeder extends Seeder
     public function run(): void
     {
         User::create([
-            'name' => 'Makdalena',
-            'email' => 'user3@admin.com',
-            'password' => bcrypt('12121212'),
-            'role' => 'user',
-            'approved_at' => 'now',
-        ]);
-        User::create([
-            'name' => 'Admin',
+            'name' => 'Thoken Azter',
             'email' => 'admin@admin.com',
             'password' => bcrypt('12121212'),
             'role' => 'super_admin',
             'approved_at' => 'now',
         ]);
         User::create([
-            'name' => 'Cindy',
+            'name' => 'Makdalena Ilely, S.Kep.,Ns',
+            'email' => 'user1@admin.com',
+            'password' => bcrypt('12121212'),
+            'role' => 'user',
+            'approved_at' => 'now',
+        ]);
+        User::create([
+            'name' => 'Cindy Claudia Latusanay, A.Md.Kes',
             'email' => 'user2@admin.com',
             'password' => bcrypt('12121212'),
             'role' => 'user',
             'approved_at' => 'now',
         ]);
         User::create([
-            'name' => 'Thobi',
-            'email' => 'user1@admin.com',
+            'name' => 'Kardioka Silaban, A.Md.Keb',
+            'email' => 'user3@admin.com',
             'password' => bcrypt('12121212'),
             'role' => 'user',
             'approved_at' => 'now',

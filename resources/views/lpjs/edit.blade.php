@@ -309,7 +309,7 @@
                                         <i class="fas fa-trash mr-1"></i>Hapus
                                     </button>
                                 </div>
-                                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
                                     <div>
                                         <label class="block text-xs font-medium text-gray-700 mb-1">
                                             <i class="fas fa-user text-blue-500 mr-1"></i>Pegawai
@@ -339,6 +339,20 @@
                                             <i class="fas fa-calendar-day text-orange-500 mr-1"></i>Lama Tugas (Hari)
                                         </label>
                                         <input type="number" name="participants[{{ $index }}][lama_tugas_hari]" class="lama-tugas-input block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 transition duration-200 text-sm py-2" value="{{ $participant->lama_tugas_hari ?? 1 }}" min="1" required>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-medium text-gray-700 mb-1">
+                                            <i class="fas fa-hand-holding-usd text-purple-500 mr-1"></i>Kreditkan ke Pegawai (opsional)
+                                        </label>
+                                        <select name="participants[{{ $index }}][credited_employee_id]" class="block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 transition duration-200 text-sm py-2">
+                                            <option value="">Sama dengan pegawai</option>
+                                            @foreach($employees as $employee)
+                                                <option value="{{ $employee->id }}" {{ (int)($participant->credited_employee_id) === (int)($employee->id) ? 'selected' : '' }}>
+                                                    {{ $employee->nama }} ({{ $employee->pangkat_golongan }})
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                        <p class="text-[11px] text-gray-500 mt-1">Atur penerima saldo jika nama dokumen meminjam ASN.</p>
                                     </div>
                                     <input type="hidden" name="participants[{{ $index }}][transport_amount]" class="transport-amount-hidden" value="{{ $participant->transport_amount ?? 0 }}">
                                     <input type="hidden" name="participants[{{ $index }}][per_diem_rate]" class="per-diem-rate-hidden" value="{{ $participant->per_diem_rate ?? 0 }}">
@@ -420,7 +434,7 @@
                         </button>
                     </div>
                     
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
                         <div>
                             <label class="block text-xs font-medium text-gray-700 mb-1">
                                 <i class="fas fa-user text-blue-500 mr-1"></i>Pegawai
@@ -450,6 +464,17 @@
                                 <i class="fas fa-calendar-day text-orange-500 mr-1"></i>Lama Tugas (Hari)
                             </label>
                             <input type="number" name="participants[${newIndex}][lama_tugas_hari]" class="lama-tugas block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 transition duration-200 text-sm py-2" value="1" min="1" required>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">
+                                <i class="fas fa-hand-holding-usd text-purple-500 mr-1"></i>Kreditkan ke Pegawai (opsional)
+                            </label>
+                            <select name="participants[${newIndex}][credited_employee_id]" class="block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 transition duration-200 text-sm py-2">
+                                <option value="">Sama dengan pegawai</option>
+                                @foreach($employees as $employee)
+                                    <option value="{{ $employee->id }}">{{ $employee->nama }} ({{ $employee->pangkat_golongan }})</option>
+                                @endforeach
+                            </select>
                         </div>
                         
                         <!-- Hidden Auto-calculated Fields -->

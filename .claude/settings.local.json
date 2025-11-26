@@ -5,7 +5,9 @@
       "Bash(php artisan make:model:*)",
       "Bash(php artisan make:controller:*)",
       "Bash(php artisan:*)",
-      "Bash(find:*)"
+      "Bash(find:*)",
+      "Read(//Users/thokenazter/Documents/**)",
+      "Bash(php:*)"
     ],
     "deny": [],
     "ask": []

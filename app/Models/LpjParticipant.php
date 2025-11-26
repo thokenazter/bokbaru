@@ -14,6 +14,8 @@ class LpjParticipant extends Model
     protected $fillable = [
         'lpj_id',
         'employee_id',
+        'borrowed_employee_id',
+        'credited_employee_id',
         'role',
         'lama_tugas_hari',
         'transport_amount',
@@ -38,6 +40,30 @@ class LpjParticipant extends Model
     public function employee(): BelongsTo
     {
         return $this->belongsTo(Employee::class);
+    }
+
+    public function borrowedEmployee(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class, 'borrowed_employee_id');
+    }
+
+    public function creditedEmployee(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class, 'credited_employee_id');
+    }
+
+    public function getDocumentEmployeeAttribute(): ?Employee
+    {
+        // Prefer explicit borrowed employee when present; fallback to stored employee relation
+        if ($this->relationLoaded('borrowedEmployee') && $this->borrowedEmployee) {
+            return $this->borrowedEmployee;
+        }
+
+        if (!empty($this->borrowed_employee_id)) {
+            return $this->borrowedEmployee()->first() ?: $this->employee;
+        }
+
+        return $this->employee;
     }
 
     public function getActivitylogOptions(): LogOptions

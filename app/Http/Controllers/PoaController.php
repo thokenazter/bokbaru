@@ -6,12 +6,15 @@ use App\Models\Poa;
 use App\Models\Rab;
 use App\Models\AnnualBudget;
 use App\Models\Employee;
+use App\Models\Activity;
 use App\Models\Lpj;
 use App\Models\User;
 use App\Models\Village;
 use App\Models\GlobalHoliday;
 use App\Helpers\DateHelper;
 use App\Models\BudgetAllocation;
+use App\Modules\BOK\Models\LedgerEntry;
+use App\Modules\BOK\Models\ReportMonthly;
 use App\Services\TibaBerangkatService;
 
 use Illuminate\Http\Request;
@@ -474,13 +477,32 @@ class PoaController extends Controller
             $progressSums[$m] = $sum;
         }
 
-        // Estimate optional item amounts per month when no absorbed amount recorded
+        // Estimate optional item amounts per month when no absorbed amount recorded (consider desa ratio)
         $countsByMonth = [];
         $sumCounts = 0;
         for ($mm=1; $mm<=12; $mm++) {
             $cnt = (int) ($poa->schedule['months'][$mm]['count'] ?? 0);
             $countsByMonth[$mm] = $cnt;
             $sumCounts += $cnt;
+        }
+        // Compute total desa bulan ini (darat + seberang) berdasarkan LPJ hasil klaim bulan tsb
+        $monthlyDesaByMonth = array_fill(1, 12, 0);
+        for ($mm=1; $mm<=12; $mm++) {
+            $meta = $poa->schedule['months'][$mm] ?? [];
+            $des = 0;
+            $sid = (int) ($meta['sppt_lpj_id'] ?? 0);
+            $lid = (int) ($meta['sppd_lpj_id'] ?? 0);
+            if ($sid > 0) {
+                if ($lpj = \App\Models\Lpj::find($sid)) {
+                    $des += (int) ($lpj->jumlah_desa_darat ?? 0);
+                }
+            }
+            if ($lid > 0) {
+                if ($lpj = \App\Models\Lpj::find($lid)) {
+                    $des += (int) ($lpj->jumlah_desa_seberang ?? 0);
+                }
+            }
+            $monthlyDesaByMonth[$mm] = max(0, $des);
         }
         $rabItemMap = collect($poa->rab?->items ?? [])->keyBy('id');
         $optionalEstimatesByMonth = array_fill(1, 12, []);
@@ -489,19 +511,24 @@ class PoaController extends Controller
             $unit = (float) ($ri['unit_price'] ?? 0);
             $factors = collect($raw?->factors ?? []);
             $hasKaliKegiatan = false;
-            $multOther = 1.0;
-            $multAll = 1.0;
+            $multOther = 1.0; // exclude 'kali kegiatan' & 'desa'
+            $desaFactorVal = 0.0;
+            $multAllExclDesa = 1.0;
             foreach ($factors as $f) {
                 $label = strtolower((string) ($f['label'] ?? $f['key'] ?? ''));
                 $val = (float) ($f['value'] ?? 0);
-                $multAll *= max(0.0, $val);
-                if (str_contains($label, 'kali') && str_contains($label, 'kegiatan')) {
-                    $hasKaliKegiatan = true;
-                } else {
+                $isKali = (str_contains($label, 'kali') && str_contains($label, 'kegiatan'));
+                $isDesa = str_contains($label, 'desa');
+                if ($isKali) { $hasKaliKegiatan = true; }
+                if ($isDesa) { $desaFactorVal = max($desaFactorVal, $val); }
+                if (!$isKali && !$isDesa) {
                     $multOther *= max(0.0, $val);
                 }
+                if (!$isDesa) {
+                    $multAllExclDesa *= max(0.0, $val);
+                }
             }
-            $yearlyTotal = $unit * $multAll;
+            $yearlyTotalExclDesa = $unit * $multAllExclDesa;
             // Count how many months are marked completed for this item in item_progress
             $completedMonthsCount = 0;
             for ($mm=1; $mm<=12; $mm++) {
@@ -515,19 +542,21 @@ class PoaController extends Controller
                 $pi = $progressMonths[$mm]['items'][$ri['id']] ?? null;
                 $completed = !empty($pi['completed']);
                 $est = 0.0;
+                $desaNow = (int) ($monthlyDesaByMonth[$mm] ?? 0);
+                $desaRatio = ($desaFactorVal > 0) ? min(1.0, $desaNow / $desaFactorVal) : 1.0;
                 if ($hasKaliKegiatan) {
-                    // Monthly = unit * other factors * monthly schedule count
+                    // Monthly = unit * other(non-desa,non-kali) factors * monthly schedule count * desa ratio
                     // If no schedule count, but marked completed, assume count = 1
                     $effCount = $c > 0 ? $c : ($completed ? 1 : 0);
-                    $est = $unit * $multOther * max(0, $effCount);
+                    $est = $unit * $multOther * max(0, $effCount) * $desaRatio;
                 } else {
-                    // Distribute yearly total proportionally by schedule counts
+                    // Distribute yearly total (excluding desa) proportionally by schedule counts, then scale by desa ratio
                     if ($sumCounts > 0) {
-                        $est = $yearlyTotal * ($c / $sumCounts);
+                        $est = $yearlyTotalExclDesa * ($c / $sumCounts) * $desaRatio;
                     } else {
-                        // No schedule counts provided: distribute equally across completed months
+                        // No schedule counts provided: distribute equally across completed months (then scaled by desa ratio)
                         if ($completed && $completedMonthsCount > 0) {
-                            $est = $yearlyTotal / $completedMonthsCount;
+                            $est = ($yearlyTotalExclDesa / $completedMonthsCount) * $desaRatio;
                         } else {
                             $est = 0.0;
                         }
@@ -863,7 +892,105 @@ class PoaController extends Controller
             // swallow errors, do not block UI
         }
 
+        // Post to BKU (ledger) when optional item progress is saved
+        try {
+            $this->upsertOptionalLedgerEntry($poa, (int)$validated['month'], $belongs, (float)($validated['absorbed_amount'] ?? 0), (bool)$validated['completed']);
+        } catch (\Throwable $e) {
+            // do not block UI
+            \Log::warning('Failed posting optional item to ledger: '.$e->getMessage(), ['poa_id' => $poa->id]);
+        }
+
         return back()->with('success', 'Status item berhasil diperbarui.');
+    }
+
+    private function upsertOptionalLedgerEntry(Poa $poa, int $month, $rabItem, float $absorbed, bool $completed): void
+    {
+        if (!$rabItem || !$this->isOptionalItem($rabItem)) return;
+        // Use absorbed amount if provided; otherwise only post when marked completed and estimation available
+        $amount = max(0.0, (float) $absorbed);
+        if ($amount <= 0 && !$completed) return;
+        if ($amount <= 0) {
+            $amount = $this->estimateOptionalItemAmountForMonth($poa, $month, $rabItem) ?? 0.0;
+        }
+        if ($amount <= 0) return;
+
+        $year = (int) $poa->year;
+        // Do not allow posting when period is LOCKED
+        $locked = ReportMonthly::query()->where('year', $year)->where('month', $month)->where('status', 'LOCKED')->exists();
+        if ($locked) return;
+
+        $acc = strtoupper((string) config('bok.ledger.non_participant_account', 'CASH')) === 'BANK' ? 'BANK' : 'CASH';
+        $ref = sprintf('POA-OP-%d-%d-%02d', (int)$poa->id, (int)$rabItem->id, (int)$month);
+        $keg = trim((string) ($poa->kegiatan ?? ''));
+        $desc = sprintf('Belanja %s%s - %s',
+            (string)($rabItem->label ?? 'Item Opsional'),
+            $keg !== '' ? (' Kegiatan ' . $keg) : '',
+            $this->getMonthName($month)
+        );
+        $date = \Carbon\Carbon::create($year, $month, 1)->toDateString();
+
+        // Upsert by reference
+        $entry = LedgerEntry::query()->where('reference', $ref)->first();
+        if ($entry) {
+            $entry->entry_date = $date;
+            $entry->account_type = $acc;
+            $entry->description = $desc;
+            $entry->debit = 0;
+            $entry->credit = $amount;
+            $entry->period_year = $year;
+            $entry->period_month = $month;
+            $entry->save();
+        } else {
+            $last = (float) (LedgerEntry::query()
+                ->where('period_year', $year)
+                ->where('period_month', $month)
+                ->orderByDesc('entry_date')
+                ->orderByDesc('id')
+                ->value('balance') ?? 0);
+            LedgerEntry::create([
+                'entry_date' => $date,
+                'account_type' => $acc,
+                'description' => $desc,
+                'reference' => $ref,
+                'debit' => 0,
+                'credit' => $amount,
+                'balance' => $last - $amount,
+                'period_year' => $year,
+                'period_month' => $month,
+                'posted_at' => now(),
+                'source_type' => Poa::class,
+                'source_id' => $poa->id,
+            ]);
+        }
+
+        // Rebuild balances for this period to reflect update
+        $this->rebuildLedgerPeriodBalance($year, $month);
+    }
+
+    private function rebuildLedgerPeriodBalance(int $year, int $month): void
+    {
+        $entries = LedgerEntry::query()
+            ->where('period_year', $year)
+            ->where('period_month', $month)
+            ->orderBy('entry_date')
+            ->orderBy('id')
+            ->get();
+        if ($entries->isEmpty()) return;
+        $opening = $entries->firstWhere('reference', sprintf('OPENING-%04d-%02d', $year, $month));
+        if ($opening) {
+            $prev = (float) $opening->balance;
+        } else {
+            $first = $entries->first();
+            $prev = (float) $first->balance - ((float)$first->debit - (float)$first->credit);
+        }
+        foreach ($entries as $row) {
+            if ($opening && $row->id === $opening->id) {
+                if ((float)$row->balance !== $prev) { $row->balance = $prev; $row->save(); }
+                continue;
+            }
+            $prev = $prev + (float)$row->debit - (float)$row->credit;
+            if (abs((float)$row->balance - $prev) > 0.01) { $row->balance = $prev; $row->save(); }
+        }
     }
 
     private function resolvePenanggungJawabEmployeeId(Poa $poa, int $month): ?int
@@ -882,7 +1009,11 @@ class PoaController extends Controller
                 else { $m = (int) $l->created_at->month; $y = (int) $l->created_at->year; }
                 if ($y !== (int) $poa->year || $m !== (int) $month) continue;
                 $pj = $l->participants->first(function ($p) { return $this->roleIsPenanggung($p->role ?? ''); });
-                if ($pj?->employee_id) return (int) $pj->employee_id;
+                if ($pj) {
+                    $cred = (int) ($pj->credited_employee_id ?: 0);
+                    if ($cred > 0) return $cred;
+                    if ($pj->employee_id) return (int) $pj->employee_id;
+                }
             }
         } catch (\Throwable $e) {
             // ignore and fallback to POA participants
@@ -1130,6 +1261,7 @@ class PoaController extends Controller
             'seberang_village_ids' => 'nullable|string',
             'participant_ids' => 'nullable|string', // comma separated IDs
             'holidays' => 'nullable|string', // comma-separated list of days or YYYY-MM-DD (global)
+            'borrowed_map' => 'nullable|string', // JSON mapping actual_emp_id -> borrowed_emp_id for this month
         ]);
         $m = (int) $validated['month'];
 
@@ -1158,15 +1290,65 @@ class PoaController extends Controller
             }
         }
 
-        if (!empty($validated['participant_ids'])) {
-            $ids = collect(explode(',', $validated['participant_ids']))
+        if (array_key_exists('participant_ids', $validated)) {
+            $ids = collect(explode(',', (string) $validated['participant_ids']))
                 ->map(fn($x) => (int) trim($x))
-                ->filter();
-            $valid = Employee::whereIn('id', $ids)->pluck('id')->values()->all();
-            if ($participantLimit > 0 && count($valid) > $participantLimit) {
-                return back()->with('error', 'Peserta yang dipilih melebihi kuota RAB (' . $participantLimit . ' orang).');
+                ->filter()
+                ->unique()
+                ->values();
+
+            if ($ids->isEmpty()) {
+                unset($month['participant_ids']);
+            } else {
+                $validIds = Employee::whereIn('id', $ids)->pluck('id')->map(fn($id) => (int) $id)->all();
+                $validMap = array_flip($validIds);
+                $ordered = $ids->filter(fn($id) => isset($validMap[$id]))->values();
+
+                if ($participantLimit > 0 && $ordered->count() > $participantLimit) {
+                    return back()->with('error', 'Peserta yang dipilih melebihi kuota RAB (' . $participantLimit . ' orang).');
+                }
+
+                if ($ordered->isEmpty()) {
+                    unset($month['participant_ids']);
+                } else {
+                    $month['participant_ids'] = $ordered->all();
+                }
             }
-            $month['participant_ids'] = $valid;
+        }
+
+        // Store per-bulan mapping pinjam nama: actual employee -> ASN borrowed name
+        if (array_key_exists('borrowed_map', $validated)) {
+            $raw = trim((string) ($validated['borrowed_map'] ?? ''));
+            $pairs = [];
+            if ($raw !== '') {
+                $decoded = json_decode($raw, true);
+                if (is_array($decoded)) {
+                    $pairs = $decoded;
+                } else {
+                    // Fallback format: "12:7,13:5"
+                    foreach (preg_split('/\s*,\s*/', $raw, -1, PREG_SPLIT_NO_EMPTY) as $pair) {
+                        [$k, $v] = array_pad(preg_split('/\s*:\s*/', $pair, 2), 2, null);
+                        $k = (int) $k; $v = (int) $v;
+                        if ($k > 0 && $v > 0) $pairs[$k] = $v;
+                    }
+                }
+            }
+            // Sanitize mapping: keep only participants of this month and valid employees, and not self
+            $selected = collect($month['participant_ids'] ?? [])->map(fn($x) => (int) $x)->values()->all();
+            $clean = [];
+            foreach ($pairs as $ak => $av) {
+                $ak = (int) $ak; $av = (int) $av;
+                if ($ak <= 0 || $av <= 0) continue;
+                if (!empty($selected) && !in_array($ak, $selected, true)) continue;
+                if ($ak === $av) continue;
+                if (!Employee::where('id', $av)->exists()) continue;
+                $clean[$ak] = $av;
+            }
+            if (!empty($clean)) {
+                $month['borrowed_map'] = $clean;
+            } else {
+                unset($month['borrowed_map']);
+            }
         }
 
         // Parse and store GLOBAL holidays (tanggal merah) for this month & year
@@ -1269,6 +1451,7 @@ class PoaController extends Controller
             'tanggal_surat_sppd' => 'nullable|string|max:255',
             'jumlah_desa_seberang' => 'nullable|integer|min:0',
             'desa_tujuan_seberang' => 'nullable|string',
+            'borrowed_map' => 'nullable|string', // optional mapping at claim time for non-admins
         ]);
 
         $user = $request->user();
@@ -1284,6 +1467,40 @@ class PoaController extends Controller
         $m = (int) $validated['month'];
         $schedule = $poa->schedule ?: ['months' => []];
         $month = $schedule['months'][$m] ?? [];
+        $borrowedMap = [];
+        if (is_array($month) && !empty($month['borrowed_map']) && is_array($month['borrowed_map'])) {
+            // normalize to int keys/values
+            foreach ($month['borrowed_map'] as $k => $v) {
+                $ak = (int) $k; $av = (int) $v;
+                if ($ak > 0 && $av > 0) $borrowedMap[$ak] = $av;
+            }
+        }
+        // If user provided mapping during claim, overlay it
+        $rawBorrowedAtClaim = trim((string) ($validated['borrowed_map'] ?? ''));
+        if ($rawBorrowedAtClaim !== '') {
+            $pairs = [];
+            $decoded = json_decode($rawBorrowedAtClaim, true);
+            if (is_array($decoded)) {
+                $pairs = $decoded;
+            } else {
+                foreach (preg_split('/\s*,\s*/', $rawBorrowedAtClaim, -1, PREG_SPLIT_NO_EMPTY) as $pair) {
+                    [$k, $v] = array_pad(preg_split('/\s*:\s*/', $pair, 2), 2, null);
+                    $k = (int) $k; $v = (int) $v;
+                    if ($k > 0 && $v > 0) $pairs[$k] = $v;
+                }
+            }
+            foreach ($pairs as $ak => $av) {
+                $ak = (int) $ak; $av = (int) $av;
+                if ($ak > 0 && $av > 0 && Employee::where('id', $av)->exists()) {
+                    $borrowedMap[$ak] = $av;
+                }
+            }
+            // Persist overlay to month meta for consistency
+            if (!isset($month['borrowed_map']) || !is_array($month['borrowed_map'])) $month['borrowed_map'] = [];
+            foreach ($borrowedMap as $ak => $av) {
+                $month['borrowed_map'][(int)$ak] = (int)$av;
+            }
+        }
 
         // Prevent claim when locked by admin (non-admin users only)
         if (!empty($month['locked']) && !$userIsAdmin) {
@@ -1343,6 +1560,14 @@ class PoaController extends Controller
 
         $noSuratSppt = trim((string) ($month['no_surat_sppt'] ?? $validated['no_surat_sppt'] ?? ''));
         $noSuratSppd = trim((string) ($month['no_surat_sppd'] ?? $validated['no_surat_sppd'] ?? ''));
+
+        // Ensure no_surat uniqueness to avoid claim failure halting the flow
+        if ($jumlahDarat > 0 && $noSuratSppt !== '') {
+            $noSuratSppt = $this->makeUniqueNoSurat($noSuratSppt);
+        }
+        if ($jumlahSeberang > 0 && $noSuratSppd !== '') {
+            $noSuratSppd = $this->makeUniqueNoSurat($noSuratSppd);
+        }
 
         if ($jumlahDarat > 0 && $noSuratSppt === '') {
             return back()->with('error', 'Nomor surat SPPT wajib diisi.');
@@ -1404,6 +1629,9 @@ class PoaController extends Controller
                 $month = $schedule['months'][$m] ?? [];
 
                 if ($jumlahDarat > 0) {
+                    // Ensure activity exists in master data
+                    Activity::firstOrCreate(['name' => $poa->kegiatan]);
+                    
                     $sppt = Lpj::create([
                         'type' => 'SPPT',
                         'kegiatan' => $poa->kegiatan,
@@ -1419,8 +1647,13 @@ class PoaController extends Controller
                     ]);
                     $spptDays = \App\Helpers\DateHelper::countActivityDays($spptTanggal) ?: $jumlahDarat;
                     foreach ($participantIds as $empId) {
+                        $poaPart = $poa->participants()->where('employee_id', $empId)->first();
+                        $documentEmployeeId = isset($borrowedMap[$empId]) ? (int) $borrowedMap[$empId]
+                            : ($poaPart && $poaPart->borrowed_employee_id ? (int) $poaPart->borrowed_employee_id : (int) $empId);
+                        $creditedId = (int) $empId; // selalu kredit ke pelaksana sebenarnya
                         $sppt->participants()->create([
-                            'employee_id' => $empId,
+                            'employee_id' => $documentEmployeeId,
+                            'credited_employee_id' => $creditedId,
                             'role' => 'ANGGOTA',
                             'lama_tugas_hari' => $spptDays,
                             'transport_amount' => 70000 * $jumlahDarat,
@@ -1435,6 +1668,9 @@ class PoaController extends Controller
                 }
 
                 if ($jumlahSeberang > 0) {
+                    // Ensure activity exists in master data (if not created by darat block)
+                    Activity::firstOrCreate(['name' => $poa->kegiatan]);
+
                     $sppd = Lpj::create([
                         'type' => 'SPPD',
                         'kegiatan' => $poa->kegiatan,
@@ -1450,8 +1686,13 @@ class PoaController extends Controller
                     ]);
                     $sppdDays = \App\Helpers\DateHelper::countActivityDays($sppdTanggal) ?: $jumlahSeberang;
                     foreach ($participantIds as $empId) {
+                        $poaPart = $poa->participants()->where('employee_id', $empId)->first();
+                        $documentEmployeeId = isset($borrowedMap[$empId]) ? (int) $borrowedMap[$empId]
+                            : ($poaPart && $poaPart->borrowed_employee_id ? (int) $poaPart->borrowed_employee_id : (int) $empId);
+                        $creditedId = (int) $empId; // selalu kredit ke pelaksana sebenarnya
                         $sppd->participants()->create([
-                            'employee_id' => $empId,
+                            'employee_id' => $documentEmployeeId,
+                            'credited_employee_id' => $creditedId,
                             'role' => 'ANGGOTA',
                             'lama_tugas_hari' => $sppdDays,
                             'transport_amount' => 70000 * $jumlahSeberang,
@@ -1591,5 +1832,19 @@ class PoaController extends Controller
         $targets['darat'] = $explicitDarat ?? $patternDarat;
         $targets['seberang'] = $explicitSeberang ?? $patternSeberang ?? $fallbackSeberang;
         return $targets;
+    }
+
+    private function makeUniqueNoSurat(string $base): string
+    {
+        $base = trim($base);
+        if ($base === '') return $base;
+        $candidate = $base;
+        $i = 2;
+        while (\App\Models\Lpj::where('no_surat', $candidate)->exists()) {
+            $candidate = $base . '-' . $i;
+            $i++;
+            if ($i > 1000) break; // safety
+        }
+        return $candidate;
     }
 }

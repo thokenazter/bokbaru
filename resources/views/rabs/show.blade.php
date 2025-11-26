@@ -10,8 +10,9 @@
                         </div>
                         <div class="flex gap-2">
                             @if(auth()->user()?->isSuperAdmin())
+                                <a href="{{ route('rabs.export-all-templated') }}" class="inline-flex items-center bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg font-medium shadow-sm"><i class="fas fa-file-excel mr-2"></i>Export All</a>
                                 <a href="{{ route('rabs.edit', $rab) }}" class="inline-flex items-center bg-yellow-400 hover:bg-yellow-500 text-gray-900 px-4 py-2 rounded-lg font-medium shadow-sm"><i class="fas fa-edit mr-2"></i>Edit</a>
-                                <a href="{{ route('rabs.export', $rab) }}" class="inline-flex items-center bg-white text-indigo-700 px-4 py-2 rounded-lg font-medium hover:bg-indigo-50 shadow-sm"><i class="fas fa-file-excel mr-2"></i>Export Excel</a>
+                                <a href="{{ route('rabs.export', $rab) }}" class="inline-flex items-center bg-white text-indigo-700 px-4 py-2 rounded-lg font-medium hover:bg-indigo-50 shadow-sm"><i class="fas fa-file-excel mr-2"></i>Export</a>
                             @endif
                             <a href="{{ route('rabs.index') }}" class="inline-flex items-center bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-lg font-medium"><i class="fas fa-arrow-left mr-2"></i>Kembali</a>
                         </div>
@@ -23,6 +24,9 @@
                 <div class="p-6">
                     @if (session('success'))
                         <div class="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl mb-4">{{ session('success') }}</div>
+                    @endif
+                    @if (session('error'))
+                        <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl mb-4">{{ session('error') }}</div>
                     @endif
 
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">

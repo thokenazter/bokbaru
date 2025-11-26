@@ -83,33 +83,81 @@
         @error('komponen')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
     </div>
     <div x-data="rabMasterSelector()" class="md:col-span-2">
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div>
                 <label class="block text-sm font-semibold text-gray-700 mb-2">Rincian Menu</label>
-                <select x-model="rab_menu_id" @change="syncMenuName()" class="mt-1 block w-full rounded-xl border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                    <option value="">Pilih berdasarkan Komponen</option>
-                    <template x-for="m in menus" :key="m.id">
-                        <option :value="m.id" x-text="m.name"></option>
-                    </template>
-                </select>
+                <div class="flex gap-2">
+                    <select x-model="rab_menu_id" @change="syncMenuName()" class="mt-1 block flex-1 rounded-xl border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                        <option value="">Pilih berdasarkan Komponen</option>
+                        <template x-for="m in menus" :key="m.id">
+                            <option :value="m.id" x-text="m.name"></option>
+                        </template>
+                    </select>
+                    <button type="button" @click="showAddMenu = true" class="mt-1 px-3 py-2 bg-indigo-100 hover:bg-indigo-200 text-indigo-700 rounded-xl flex-shrink-0" title="Tambah Menu Baru">
+                        <i class="fas fa-plus"></i>
+                    </button>
+                </div>
+
+                <!-- Inline Add Menu Form -->
+                <div x-show="showAddMenu" x-transition class="mt-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
+                    <div class="flex items-center justify-between mb-2">
+                        <h4 class="text-sm font-semibold text-blue-800">Tambah Menu Baru</h4>
+                        <button type="button" @click="showAddMenu = false" class="text-blue-600 hover:text-blue-800">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                    <div class="flex gap-2">
+                        <input x-model="newMenuName" type="text" placeholder="Nama menu baru" class="flex-1 px-3 py-2 border border-blue-300 rounded-lg text-sm">
+                        <button type="button" @click="addNewMenu()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm">
+                            Tambah
+                        </button>
+                    </div>
+                    <div x-show="menuMessage" x-text="menuMessage" class="mt-2 text-sm" :class="menuError ? 'text-red-600' : 'text-green-600'"></div>
+                </div>
+
                 <input type="hidden" name="rab_menu_id" :value="rab_menu_id">
                 <input type="hidden" name="rincian_menu" :value="rincian_menu">
+                <input type="hidden" name="new_menu_name" :value="newMenuName">
                 @error('rincian_menu')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
             <div>
                 <label class="block text-sm font-semibold text-gray-700 mb-2">Kegiatan</label>
-                <select x-model="rab_kegiatan_id" @change="syncKegiatanName()" class="mt-1 block w-full rounded-xl border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                    <option value="">Pilih berdasarkan Rincian Menu</option>
-                    <template x-for="k in kegiatans" :key="k.id">
-                        <option :value="k.id" x-text="k.name"></option>
-                    </template>
-                </select>
+                <div class="flex gap-2">
+                    <select x-model="rab_kegiatan_id" @change="syncKegiatanName()" class="mt-1 block flex-1 rounded-xl border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                        <option value="">Pilih berdasarkan Rincian Menu</option>
+                        <template x-for="k in kegiatans" :key="k.id">
+                            <option :value="k.id" x-text="k.name"></option>
+                        </template>
+                    </select>
+                    <button type="button" @click="showAddKegiatan = true" :disabled="!rab_menu_id" class="mt-1 px-3 py-2 bg-indigo-100 hover:bg-indigo-200 text-indigo-700 rounded-xl flex-shrink-0 disabled:bg-gray-100 disabled:text-gray-400" title="Tambah Kegiatan Baru">
+                        <i class="fas fa-plus"></i>
+                    </button>
+                </div>
+
+                <!-- Inline Add Kegiatan Form -->
+                <div x-show="showAddKegiatan" x-transition class="mt-3 p-3 bg-green-50 rounded-lg border border-green-200">
+                    <div class="flex items-center justify-between mb-2">
+                        <h4 class="text-sm font-semibold text-green-800">Tambah Kegiatan Baru</h4>
+                        <button type="button" @click="showAddKegiatan = false" class="text-green-600 hover:text-green-800">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                    <div class="flex gap-2">
+                        <input x-model="newKegiatanName" type="text" placeholder="Nama kegiatan baru" class="flex-1 px-3 py-2 border border-green-300 rounded-lg text-sm">
+                        <button type="button" @click="addNewKegiatan()" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm">
+                            Tambah
+                        </button>
+                    </div>
+                    <div x-show="kegiatanMessage" x-text="kegiatanMessage" class="mt-2 text-sm" :class="kegiatanError ? 'text-red-600' : 'text-green-600'"></div>
+                </div>
+
                 <input type="hidden" name="rab_kegiatan_id" :value="rab_kegiatan_id">
                 <input type="hidden" name="kegiatan" :value="kegiatan">
+                <input type="hidden" name="new_kegiatan_name" :value="newKegiatanName">
                 @error('kegiatan')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
         </div>
-        <p class="text-xs text-gray-500 mt-2">Anda tetap bisa mengedit nama hasil pemilihan di template ekspor bila diperlukan.</p>
+        <p class="text-xs text-gray-500 mt-2">Anda bisa memilih dari data yang ada atau menambahkan menu/kegiatan baru langsung di sini.</p>
         <script>
             function rabMasterSelector() {
                 return {
@@ -119,13 +167,32 @@
                     rab_kegiatan_id: @json(old('rab_kegiatan_id', $rab->rab_kegiatan_id ?? '')),
                     rincian_menu: @json(old('rincian_menu', $rab->rincian_menu ?? '')),
                     kegiatan: @json(old('kegiatan', $rab->kegiatan ?? '')),
+                    // UI state for inline creation
+                    showAddMenu: false,
+                    showAddKegiatan: false,
+                    newMenuName: '',
+                    newKegiatanName: '',
+                    menuMessage: '',
+                    menuError: false,
+                    kegiatanMessage: '',
+                    kegiatanError: false,
                     init() {
                         this.$watch('rab_menu_id', (val) => {
                             if (!val) { this.kegiatans = []; this.rab_kegiatan_id=''; this.kegiatan=''; return; }
                             fetch(`{{ route('rab-kegiatans.by-menu') }}?rab_menu_id=${val}`)
                                 .then(r => r.json()).then(d => { this.kegiatans = d.data || []; });
                         });
-                        this.$watch('komponenSelect', () => {});
+
+                        // Watch new menu name changes
+                        this.$watch('newMenuName', () => {
+                            this.syncMenuName();
+                        });
+
+                        // Watch new kegiatan name changes
+                        this.$watch('newKegiatanName', () => {
+                            this.syncKegiatanName();
+                        });
+
                         // load menus by current component
                         this.loadMenus();
                         if (this.rab_menu_id) {
@@ -147,23 +214,163 @@
                     syncMenuName() {
                         const m = this.menus.find(x => String(x.id) === String(this.rab_menu_id));
                         this.rincian_menu = m ? m.name : '';
+                        // If no menu selected but new menu name exists, use it
+                        if (!this.rab_menu_id && this.newMenuName.trim()) {
+                            this.rincian_menu = this.newMenuName.trim();
+                        }
                     },
                     syncKegiatanName() {
                         const k = this.kegiatans.find(x => String(x.id) === String(this.rab_kegiatan_id));
                         this.kegiatan = k ? k.name : '';
+                        // If no kegiatan selected but new kegiatan name exists, use it
+                        if (!this.rab_kegiatan_id && this.newKegiatanName.trim()) {
+                            this.kegiatan = this.newKegiatanName.trim();
+                        }
+                    },
+                    async addNewMenu() {
+                        if (!this.newMenuName.trim()) {
+                            this.menuMessage = 'Nama menu tidak boleh kosong';
+                            this.menuError = true;
+                            return;
+                        }
+
+                        const select = document.querySelector('select[name="komponen"]');
+                        const selectedText = select.value;
+                        const mapping = @json(array_flip(\App\Models\Rab::components()));
+                        const component_key = mapping[selectedText] || '';
+
+                        if (!component_key) {
+                            this.menuMessage = 'Pilih komponen terlebih dahulu';
+                            this.menuError = true;
+                            return;
+                        }
+
+                        try {
+                            const response = await fetch('{{ route('rab-menus.store') }}', {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                                    'Accept': 'application/json'
+                                },
+                                body: JSON.stringify({
+                                    component_key: component_key,
+                                    name: this.newMenuName.trim()
+                                })
+                            });
+
+                            const data = await response.json();
+
+                            if (response.ok) {
+                                // Add to menus list
+                                this.menus.push({
+                                    id: data.menu.id,
+                                    name: data.menu.name
+                                });
+
+                                // Select the new menu
+                                this.rab_menu_id = data.menu.id;
+                                this.rincian_menu = data.menu.name;
+                                this.newMenuName = '';
+                                this.showAddMenu = false;
+                                this.menuMessage = 'Menu berhasil ditambahkan';
+                                this.menuError = false;
+
+                                // Load kegiatans for new menu
+                                fetch(`{{ route('rab-kegiatans.by-menu') }}?rab_menu_id=${data.menu.id}`)
+                                    .then(r => r.json()).then(d => { this.kegiatans = d.data || []; });
+
+                                setTimeout(() => this.menuMessage = '', 3000);
+                            } else {
+                                this.menuMessage = data.message || 'Gagal menambahkan menu';
+                                this.menuError = true;
+                            }
+                        } catch (error) {
+                            this.menuMessage = 'Terjadi kesalahan saat menambahkan menu';
+                            this.menuError = true;
+                        }
+                    },
+                    async addNewKegiatan() {
+                        if (!this.newKegiatanName.trim()) {
+                            this.kegiatanMessage = 'Nama kegiatan tidak boleh kosong';
+                            this.kegiatanError = true;
+                            return;
+                        }
+
+                        if (!this.rab_menu_id) {
+                            this.kegiatanMessage = 'Pilih menu terlebih dahulu';
+                            this.kegiatanError = true;
+                            return;
+                        }
+
+                        try {
+                            const response = await fetch('{{ route('rab-kegiatans.store') }}', {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                                    'Accept': 'application/json'
+                                },
+                                body: JSON.stringify({
+                                    rab_menu_id: this.rab_menu_id,
+                                    names: [this.newKegiatanName.trim()]
+                                })
+                            });
+
+                            const data = await response.json();
+
+                            if (response.ok) {
+                                // Add to kegiatans list
+                                this.kegiatans.push({
+                                    id: data.kegiatan_id,
+                                    name: this.newKegiatanName.trim()
+                                });
+
+                                // Select the new kegiatan
+                                this.rab_kegiatan_id = data.kegiatan_id;
+                                this.kegiatan = this.newKegiatanName.trim();
+                                this.newKegiatanName = '';
+                                this.showAddKegiatan = false;
+                                this.kegiatanMessage = 'Kegiatan berhasil ditambahkan';
+                                this.kegiatanError = false;
+
+                                setTimeout(() => this.kegiatanMessage = '', 3000);
+                            } else {
+                                this.kegiatanMessage = data.message || 'Gagal menambahkan kegiatan';
+                                this.kegiatanError = true;
+                            }
+                        } catch (error) {
+                            this.kegiatanMessage = 'Terjadi kesalahan saat menambahkan kegiatan';
+                            this.kegiatanError = true;
+                        }
                     }
                 }
             }
-            // observe komponen change globally to reload menus
-            document.addEventListener('alpine:init', () => {
-                document.querySelector('select[name="komponen"]').addEventListener('change', () => {
-                    const comp = Alpine.$data(document.querySelector('[x-data^=rabMasterSelector]'));
-                    if (comp) { comp.loadMenus(); comp.rab_menu_id=''; comp.kegiatans=[]; comp.rab_kegiatan_id=''; comp.rincian_menu=''; comp.kegiatan=''; }
-                });
-            });
         </script>
     </div>
 </div>
+
+<script>
+document.addEventListener('alpine:init', () => {
+    // Setup event listener for komponen change
+    const komponenSelect = document.querySelector('select[name="komponen"]');
+    const masterSelector = document.querySelector('[x-data="rabMasterSelector()"]');
+
+    if (komponenSelect && masterSelector) {
+        komponenSelect.addEventListener('change', () => {
+            const alpineData = Alpine.$data(masterSelector);
+            if (alpineData) {
+                alpineData.loadMenus();
+                alpineData.rab_menu_id = '';
+                alpineData.kegiatans = [];
+                alpineData.rab_kegiatan_id = '';
+                alpineData.rincian_menu = '';
+                alpineData.kegiatan = '';
+            }
+        });
+    }
+});
+</script>
 
 <div class="mt-8" x-data="rabBuilder()">
     <div class="flex items-center justify-between mb-4">

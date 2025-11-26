@@ -31,7 +31,7 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div class="grid grid-cols-1 gap-8">
                 <!-- Main Content -->
                 <div class="lg:col-span-2">
                     <!-- Document Info -->
@@ -54,20 +54,6 @@
                                         <i class="fas fa-map-marker-alt mr-2"></i>Jumlah Desa
                                     </label>
                                     <p class="text-lg font-semibold text-gray-900">{{ $tibaBerangkat->details->count() }} Desa</p>
-                                </div>
-                                
-                                <div class="bg-gray-50 rounded-xl p-4">
-                                    <label class="block text-sm font-medium text-gray-700 mb-2">
-                                        <i class="fas fa-calendar-plus mr-2"></i>Dibuat
-                                    </label>
-                                    <p class="text-lg font-semibold text-gray-900">{{ $tibaBerangkat->created_at->format('d F Y H:i') }}</p>
-                                </div>
-                                
-                                <div class="bg-gray-50 rounded-xl p-4">
-                                    <label class="block text-sm font-medium text-gray-700 mb-2">
-                                        <i class="fas fa-edit mr-2"></i>Diperbarui
-                                    </label>
-                                    <p class="text-lg font-semibold text-gray-900">{{ $tibaBerangkat->updated_at->format('d F Y H:i') }}</p>
                                 </div>
                             </div>
                         </div>
@@ -123,73 +109,6 @@
                                         </div>
                                     </div>
                                 @endforeach
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Sidebar -->
-                <div class="lg:col-span-1">
-                    <!-- Quick Actions -->
-                    <div class="bg-white overflow-hidden shadow-xl rounded-2xl border border-gray-100 mb-6">
-                        <div class="p-6">
-                            <h3 class="text-lg font-semibold text-gray-900 mb-4 flex items-center">
-                                <i class="fas fa-bolt mr-3 text-yellow-600"></i>Aksi Cepat
-                            </h3>
-                            
-                            <div class="space-y-3">
-                                <a href="{{ route('tiba-berangkats.edit', $tibaBerangkat) }}" 
-                                   class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-4 rounded-lg transition duration-200 flex items-center justify-center">
-                                    <i class="fas fa-edit mr-2"></i>Edit Dokumen
-                                </a>
-                                
-                                <a href="{{ route('tiba-berangkats.download', $tibaBerangkat) }}" 
-                                   class="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-3 px-4 rounded-lg transition duration-200 flex items-center justify-center">
-                                    <i class="fas fa-download mr-2"></i>Download .docx
-                                </a>
-                                
-                                <form action="{{ route('tiba-berangkats.destroy', $tibaBerangkat) }}" method="POST" class="w-full">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" 
-                                            class="w-full bg-red-600 hover:bg-red-700 text-white font-semibold py-3 px-4 rounded-lg transition duration-200 flex items-center justify-center"
-                                            onclick="return confirm('Apakah Anda yakin ingin menghapus dokumen ini?')">
-                                        <i class="fas fa-trash mr-2"></i>Hapus Dokumen
-                                    </button>
-                                </form>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Summary Stats -->
-                    <div class="bg-white overflow-hidden shadow-xl rounded-2xl border border-gray-100">
-                        <div class="p-6">
-                            <h3 class="text-lg font-semibold text-gray-900 mb-4 flex items-center">
-                                <i class="fas fa-chart-bar mr-3 text-indigo-600"></i>Ringkasan
-                            </h3>
-                            
-                            <div class="space-y-4">
-                                <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                                    <span class="text-sm font-medium text-gray-700">Total Desa</span>
-                                    <span class="text-lg font-bold text-gray-900">{{ $tibaBerangkat->details->count() }}</span>
-                                </div>
-                                
-                                <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                                    <span class="text-sm font-medium text-gray-700">Tanggal Mulai</span>
-                                    <span class="text-sm font-semibold text-gray-900">{{ $tibaBerangkat->details->min('tanggal_kunjungan')->format('d M Y') }}</span>
-                                </div>
-                                
-                                <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                                    <span class="text-sm font-medium text-gray-700">Tanggal Selesai</span>
-                                    <span class="text-sm font-semibold text-gray-900">{{ $tibaBerangkat->details->max('tanggal_kunjungan')->addDay()->format('d M Y') }}</span>
-                                </div>
-                                
-                                <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                                    <span class="text-sm font-medium text-gray-700">Durasi</span>
-                                    <span class="text-sm font-semibold text-gray-900">
-                                        {{ $tibaBerangkat->details->min('tanggal_kunjungan')->diffInDays($tibaBerangkat->details->max('tanggal_kunjungan')) + 1 }} hari
-                                    </span>
-                                </div>
                             </div>
                         </div>
                     </div>

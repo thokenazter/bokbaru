@@ -431,7 +431,7 @@
                         </button>
                     </div>
                     
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
                         <div>
                             <label class="block text-xs font-medium text-gray-700 mb-1">
                                 <i class="fas fa-user text-blue-500 mr-1"></i>Pegawai
@@ -447,6 +447,19 @@
                             </div>
                         </div>
                         
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">
+                                <i class="fas fa-hand-holding-usd text-purple-500 mr-1"></i>Kreditkan ke Pegawai (opsional)
+                            </label>
+                            <select name="participants[${newIndex}][credited_employee_id]" class="block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 transition duration-200 text-sm py-2">
+                                <option value="">Sama dengan pegawai</option>
+                                @foreach($employees as $employee)
+                                    <option value="{{ $employee->id }}">{{ $employee->nama }} ({{ $employee->pangkat_golongan }})</option>
+                                @endforeach
+                            </select>
+                            <p class="text-[11px] text-gray-500 mt-1">Jika pinjam nama ASN, pilih pelaksana sebenarnya di sini agar saldo masuk ke orang yang bekerja.</p>
+                        </div>
+
                         <div>
                             <label class="block text-xs font-medium text-gray-700 mb-1">
                                 <i class="fas fa-user-tag text-green-500 mr-1"></i>Sebagai

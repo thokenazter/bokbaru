@@ -36,7 +36,11 @@ class EmployeePolicy
         }
 
         // Otherwise, allow if the employee appears in an LPJ created by the user
-        return $employee->lpjParticipants()
+        $byDocument = $employee->lpjParticipants()
+            ->whereHas('lpj', fn($q) => $q->where('created_by', $user->id))
+            ->exists();
+        if ($byDocument) return true;
+        return $employee->creditedLpjParticipants()
             ->whereHas('lpj', fn($q) => $q->where('created_by', $user->id))
             ->exists();
     }

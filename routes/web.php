@@ -22,6 +22,8 @@ Route::middleware([
     // Master Data Routes
     Route::resource('employees', App\Http\Controllers\EmployeeController::class);
     Route::resource('activities', App\Http\Controllers\ActivityController::class);
+    Route::get('activities/{activity}/budget', [App\Http\Controllers\ActivityController::class, 'budget'])->name('activities.budget');
+    Route::put('activities/{activity}/budget', [App\Http\Controllers\ActivityController::class, 'updateBudget'])->name('activities.update_budget');
     // Per-diem-rates tidak diperlukan karena uang harian fixed Rp 150.000 per desa
     // Route::resource('per-diem-rates', App\Http\Controllers\PerDiemRateController::class);
 
@@ -86,10 +88,31 @@ Route::middleware([
 Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'approved', 'super_admin'])->group(function () {
     Route::resource('/users', App\Http\Controllers\Admin\UserController::class);
     Route::post('/users/{user}/approve', [App\Http\Controllers\Admin\UserController::class, 'approve'])->name('users.approve');
+    // Ledger (BKU) page on main dashboard (super admin only)
+    Route::get('/bok/ledger', [App\Http\Controllers\LedgerPageController::class, 'index'])->name('bok.ledger.page');
+    // Template Manager
+    Route::get('/bok/templates', [\App\Modules\BOK\Http\Controllers\TemplateController::class, 'index'])->name('bok.templates.index');
+    Route::get('/bok/templates/create', [\App\Modules\BOK\Http\Controllers\TemplateController::class, 'create'])->name('bok.templates.create');
+    Route::post('/bok/templates', [\App\Modules\BOK\Http\Controllers\TemplateController::class, 'store'])->name('bok.templates.store');
+    Route::post('/bok/templates/{template}/activate', [\App\Modules\BOK\Http\Controllers\TemplateController::class, 'activate'])->name('bok.templates.activate');
+    Route::delete('/bok/templates/{template}', [\App\Modules\BOK\Http\Controllers\TemplateController::class, 'destroy'])->name('bok.templates.destroy');
+    Route::get('/bok/templates/{template}/download', [\App\Modules\BOK\Http\Controllers\TemplateController::class, 'download'])->name('bok.templates.download');
+    // Bank Reconciliation
+    Route::get('/bok/reconciliations', [\App\Modules\BOK\Http\Controllers\BankReconciliationController::class, 'index'])->name('bok.recon.index');
+    Route::get('/bok/reconciliations/create', [\App\Modules\BOK\Http\Controllers\BankReconciliationController::class, 'create'])->name('bok.recon.create');
+    Route::post('/bok/reconciliations', [\App\Modules\BOK\Http\Controllers\BankReconciliationController::class, 'store'])->name('bok.recon.store');
+    Route::get('/bok/reconciliations/{reconciliation}', [\App\Modules\BOK\Http\Controllers\BankReconciliationController::class, 'show'])->name('bok.recon.show');
 
     // RAB management (create/update/delete/export) - Super Admin only
     Route::resource('rabs', App\Http\Controllers\RabController::class)->except(['index','show']);
     Route::get('/rabs/{rab}/export', [App\Http\Controllers\RabController::class, 'export'])->name('rabs.export');
+    Route::get('/rabs/export-master', [App\Http\Controllers\RabController::class, 'exportMaster'])->name('rabs.export-master');
+    Route::get('/rabs/export-master-template', [App\Http\Controllers\RabController::class, 'exportMasterTemplate'])->name('rabs.export-master-template');
+    Route::get('/rabs/export-all-templated', [App\Http\Controllers\RabController::class, 'exportAllTemplated'])->name('rabs.export-all-templated');
+    Route::get('/rabs/export-puskesmas-template', [App\Http\Controllers\RabController::class, 'exportPuskesmasTemplate'])->name('rabs.export-puskesmas-template');
+    Route::get('/rabs/generate-all-template', [App\Http\Controllers\RabController::class, 'generateAllTemplate'])->name('rabs.generate-all-template');
+    Route::get('/rabs/export-multiple-stacked', [App\Http\Controllers\RabController::class, 'exportMultipleStacked'])->name('rabs.export-multiple-stacked');
+    Route::get('/rabs/diagnose-stacked-template', [App\Http\Controllers\RabController::class, 'diagnoseStackedTemplate'])->name('rabs.diagnose-stacked-template');
 
     // Allocations management (create/update/delete) - Super Admin only
     Route::resource('allocations', App\Http\Controllers\BudgetAllocationController::class)->except(['index','show']);
@@ -117,6 +140,12 @@ Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'approved',
     // Pengumuman (Announcements)
     Route::resource('pengumuman', App\Http\Controllers\PengumumanController::class)->except(['show']);
     Route::patch('pengumuman/{pengumuman}/toggle', [App\Http\Controllers\PengumumanController::class, 'toggle'])->name('pengumuman.toggle');
+
+    // BOK Treasurer: Ledger export & period lock
+    Route::get('bok/ledger/export', [\App\Modules\BOK\Http\Controllers\LedgerExportController::class, 'export'])->name('bok.ledger.export');
+    Route::get('bok/ledger/export-pdf', [\App\Modules\BOK\Http\Controllers\LedgerExportController::class, 'pdf'])->name('bok.ledger.export-pdf');
+    Route::post('bok/ledger/period/toggle', [\App\Modules\BOK\Http\Controllers\LedgerPeriodController::class, 'toggle'])->name('bok.ledger.period.toggle');
+    Route::post('bok/ledger/opening', [\App\Modules\BOK\Http\Controllers\LedgerOpeningController::class, 'store'])->name('bok.ledger.opening.store');
 });
 
 // Place dynamic {id} show routes after admin CRUD to avoid conflicts with 
